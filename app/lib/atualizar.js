@@ -56,6 +56,7 @@ function criar({ pasta, buscar, aoMudar, antesDeTrocar, reabrir }) {
     reabrir();
   }
   const deuCerto = () => fs.rmSync(path.join(pasta, 'plano.json'), { force: true });
+  if (ler(path.join(pasta, 'plano.json'))?.para === local.versao) s.texto = 'Atualização instalada.';
   const f = ler(path.join(pasta, 'falhou.json')); if (f) { s.texto = f.motivo; fs.rmSync(path.join(pasta, 'falhou.json'), { force: true }); }
   return { procurar, atualizar, deuCerto, estado: () => s };
 }

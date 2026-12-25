@@ -1,15 +1,13 @@
 {
- "versao": "0.5.0",
+ "versao": "0.5.1",
  "novidades": [
-  "Botão Atualizar",
-  "DPS só seu e da PT",
-  "Painéis para arrastar e mudar de tamanho a qualquer hora"
+  "O app avisa quando a atualização foi instalada"
  ],
  "arquivos": {
   "LEIA-ME.txt": "47a525a489ea5833ae019460cb4a9d75df1aff07b99780b8919ca24d02fd7513",
   "dados/eventos.json": "a48a85013f526a185208b29a97fd1e970502d2c15093443becc461dfc9b09bdc",
   "inicio.js": "6dd97ca31f6a6041e2dc4e0d9cbb2472395846ae2d2a34718c985b7ded3bd154",
-  "lib/atualizar.js": "7a15101de42a059a9347b0a29df5f0ad40cc7fa94e2daacf0ffc3cfa27df790f",
+  "lib/atualizar.js": "00c7aeb7f1050a93a118064a41df42fe932422508669de56dacbd3d8f53fa9ef",
   "lib/leitor.js": "e54327f788b1887cc81ef9e54e53e0bd44537757defa30ff530f668a736ba099",
   "lib/motor.js": "351cdb9a089509add273a06e08c944ea6be52703bd188cb229382261a45547b3",
   "lib/numeros.js": "03b0010705848ee3358483564b3618034bfba5e1783362a5ddb8bf2e4d48ae81",
@@ -26,7 +24,7 @@
   "motor/dados/i18n/skills/en.json": "57d244905cb5556ce09960725ad66e09c42dcdf24d59b463ffbafb2a92a53aa7",
   "motor/dados/i18n/skills/pt.json": "cb528486e9fee4e01f2b95b92ad4fbf5009872988fcd8c18c2b4e6c45edace7e",
   "motor/kinho-motor.exe": "564e37581ef6811ca869cc546992cc3dbd87dc80fbe10938462319737736903c",
-  "package.json": "48e9bd4a2a2f08817e95119ae5c9aa9a9cf675a03701e3a6dc76388c29afa154",
+  "package.json": "fcb8a9c70dafa4746417ec5e08db8ccb8d42faebe855280b273853db735ff523",
   "preload.js": "fab322b8cf9feafb778fd7e90a2a828204ceb9846e8b5e53129e6dc1b290c558",
   "publicar.py": "b83c493213a2aee169df435b0f53b82bde0437d008b2c0b0aba8556d692158b3",
   "teste.js": "9f95032f424220bac7e078e6651f5fb9285f61fb08e0eff2bf418eb0b002023a",
