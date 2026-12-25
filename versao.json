@@ -1,9 +1,10 @@
 {
- "versao": "0.6.0",
+ "versao": "0.6.1",
  "novidades": [
-  "Skills: recarga, cargas e buffs, em barra ou soltos onde você quiser na tela",
-  "DPS novo: símbolo da classe, posição, Power, dano, DPS de agora, DPS médio e %",
-  "Vida do chefe no painel de DPS"
+  "DPS em tempo real: 5 leituras por segundo, sem pular o dano",
+  "Cronômetro conta do primeiro ao último golpe",
+  "Agora: média dos últimos 10 segundos, mais estável",
+  "Skills muda de classe sozinha quando você troca de personagem"
  ],
  "arquivos": {
   "LEIA-ME.txt": "67674a9ba7fbdabcd672439078d6d159663c8a46ff43e2269cf398b45507af01",
@@ -15,25 +16,25 @@
   "lib/leitor.js": "e54327f788b1887cc81ef9e54e53e0bd44537757defa30ff530f668a736ba099",
   "lib/motor.js": "403a183e30489f3c654dddb90c0da76f1fe1aeada2ec89347b192108d0063014",
   "lib/numeros.js": "03b0010705848ee3358483564b3618034bfba5e1783362a5ddb8bf2e4d48ae81",
-  "main.js": "13b3ae8a9ab4c14afb252b02b6e7fc606029505df8e2f5810e63362a59f688d3",
+  "main.js": "d8620a5d01b7fc0e2c33e82531ff01470734395bbb3aba22e3aaa836cbff5114",
   "modulos/contador/modulo.js": "686bef07f77af50bed9a2205c776257cf5a7244a6aa33fcc145890a6a41df838",
   "modulos/costas/modulo.js": "6dc76ea021200dce76870dab5b0b49f57a101af4403f0680a189ab337ee8592f",
-  "modulos/dps/modulo.js": "812733b9eb753e6949ba664b8bb290d9f795a37892421cf040435f7b22d6413c",
+  "modulos/dps/modulo.js": "0983312cdf5273f96a89ae998d6251a163f45a4df5b5f0c8898442fb5f0f0bf1",
   "modulos/eventos/modulo.js": "8caa838ce643b0f6c9ddbc3b0d300a1cb2accc12d453ab210ea88ba154354ede",
   "modulos/golpes/modulo.js": "d5927d3e35710411d0bc86febf1b9b6e0850d14c1f4de4399c6528de4fb33615",
   "modulos/inimigos/modulo.js": "5a5456cdf58ef119078c4291860290b0f5ed7d56aa8313e8bb2121df5cbec1e7",
-  "modulos/skills/modulo.js": "5e446f68b867d6083a220db9c577f7859597ce7a3f59d4ba8eafd696e026f147",
+  "modulos/skills/modulo.js": "3ac720487718d191e4259f961da8ae8d06b082c6cecf51aa90c714343a72b2d2",
   "modulos/skills/recargas.js": "8061d35044c31076b583bbce77843216ea7927e411325da105bede710962efc2",
   "motor/dados/abnormals.json": "85db3d9d04eb3787cee44a80740f65b22c367e5a16a051a8f09de44b526625c6",
   "motor/dados/dot_skill_ids.json": "10b473ca7e51702ce3359ce5e79270274ae232eb84cfa7cc6c40fbf13a6ea599",
   "motor/dados/i18n/npcs/pt.json": "b089d134d0e851de828b0826edda181a0b062757df7cca5921c481a6f0e8fa27",
   "motor/dados/i18n/skills/en.json": "57d244905cb5556ce09960725ad66e09c42dcdf24d59b463ffbafb2a92a53aa7",
   "motor/dados/i18n/skills/pt.json": "cb528486e9fee4e01f2b95b92ad4fbf5009872988fcd8c18c2b4e6c45edace7e",
-  "motor/kinho-motor.exe": "01334d15f1aa8fc95b4621ca1c3a45b767b2846e988bf1accaf87e91bd45b565",
-  "package.json": "9be4fe73dc282e707fb28d93e7d92b88fb6309d7a8c8303ba68d982823865f6e",
+  "motor/kinho-motor.exe": "022f8a248657c93c6cdc4249114e2f05b638df8a86f297dc6e512775d141b8e1",
+  "package.json": "e16f6f389f0dd2e24e168308c752c8436931dd73b61f158b1655379d9cc35c72",
   "preload.js": "33417cc361422782fb6c68da1a841b0ef382746fc1628ab0df7f16616c8e2b49",
   "publicar.py": "b83c493213a2aee169df435b0f53b82bde0437d008b2c0b0aba8556d692158b3",
-  "teste.js": "07e8514baa70f9bd8199bf575fdf53470a7659330594f6ab5a7410f669ec81a6",
+  "teste.js": "f6a30d6058bcf2a1fbc4fb47c6c28358bec7ca463987511b024d2c9ce433b6db",
   "ui/barlow-condensed-latin-500-normal.woff2": "460f141ec8f6c9a1516bfd2bd9fe71656246d7a9d04a0955faf53158d8970c4c",
   "ui/barlow-condensed-latin-600-normal.woff2": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66",
   "ui/barlow-condensed-latin-700-normal.woff2": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8",
@@ -51,7 +52,7 @@
   "ui/classes/gladiador.png": "bd4156bf55362459102c4d32fa14bd4e704d5d08d5fcdef0d9d7dadbbf56b2c0",
   "ui/classes/lutador.png": "b672949e0fbd251eadf42d69aa358449df1648e22d1bde0ef21e0815d0aa04b0",
   "ui/classes/templario.png": "0c905cfe634540aeab34d41f14c3135af9a3e273810686c82ce3a56047b4d57a",
-  "ui/comum.css": "f039ecc8ab27618286329c2ac546ee76bf5a903c2e7191fc1dd1758c7bdb8e91",
+  "ui/comum.css": "d9f96cde498c422ace93807f7d693bbaa84e6fc43f1a2477ca7c5791da29bbd7",
   "ui/icone.ico": "a7a44b2add961f93f6701ebf09d1a1fa72db6af1a705a1ff9c963449be048c91",
   "ui/icone.png": "35a347f43533a0baeddb70205ab39123383ca64eb8ca652d729e00223fc2f3c8",
   "ui/painel.css": "94e0076f753cda2c15e18fd1d00c1ef41d4bfa3cd7f18f60c9462fd57fe8be72",
@@ -59,9 +60,9 @@
   "ui/painel.js": "7be01f408a30f6cc91e6bfca0d9182500d92b303135a494cd6645a2b3a309643",
   "ui/preparo.js": "0a89b281dcbf0fe84b7f56c428fadd7a825d243abe0d5776ca69846fdf948eef",
   "ui/skills.js": "37d8439c2e70196851d6d27c3ee02bcbb3aa7eb8cbf52f3305fed99a59e227c1",
-  "ui/telas.js": "4121c545e66ab5ac9dd7ed375f10b127caa40bf579ceeea9da74a9086b28f07e",
+  "ui/telas.js": "787070c51e5a8e22618bc45e7d50ea4f7d008f23f835c36b498a30b8e82710c5",
   "ui/widget.css": "1a422fa9f301941bbe0d0d3b8e68e58ab4356eb27724854bdceacf37cfaf337e",
   "ui/widget.html": "c1a9405cb3aaa3747506f1648181f09267de31eb6814871acdaf4251ba3ed972",
-  "ui/widget.js": "755c08e42912e1462ece515b331c21a07932fd34d8a9000c056ec89aaf9ae8d6"
+  "ui/widget.js": "3c61cacc6593fdb02a0ee1c7a2d7805a321480206f8efdf9793c2bbc70ab06d3"
  }
 }

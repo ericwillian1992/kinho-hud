@@ -78,7 +78,7 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
     let mut jogo = false;
     let mut mouse = true;
     loop {
-        if volta % 10 == 0 {
+        if volta % 25 == 0 {
             // O Npcap pode ser instalado com o app aberto.
             npcap = platform::pcap::library_available();
             if npcap && !cap.is_running() {
@@ -97,14 +97,18 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
                 Value::Null
             };
         }
+        let conta = std::time::Instant::now();
         let d = calc.get_dps();
+        let ult = arm.last_hits();
+        // Cinco leituras por segundo; menos se a conta pesar (muitos alvos no Abismo).
+        let passos = if conta.elapsed().as_millis() > 40 { 8 } else { 2 };
         let eu = arm.local_player_id();
         let pt = arm.fight_roster();
         let meu = arm.own_power_now().or_else(|| arm.local_profile().combat_power);
         let jogadores: Vec<Value> = d.map.iter().filter(|(_, p)| !p.is_others && p.amount > 0.0).map(|(id, p)| {
             let sou = Some(i64::from(*id)) == eu;
             let power = if sou { meu } else { None }.or((p.combat_power > 0).then_some(p.combat_power));
-            json!({"id": id, "nome": p.nickname, "classe": p.job, "power": power, "gs": (p.gear_score > 0).then_some(p.gear_score), "dps": p.dps.round(), "dano": p.amount.round(), "eu": sou, "pt": pt.contains_key(p.nickname.trim())})
+            json!({"id": id, "nome": p.nickname, "classe": p.job, "power": power, "gs": (p.gear_score > 0).then_some(p.gear_score), "dps": p.dps.round(), "dano": p.amount.round(), "ult": ult.get(id), "eu": sou, "pt": pt.contains_key(p.nickname.trim())})
         }).collect();
         // O chefe que voces estao batendo, com a vida que o jogo informa.
         let chefe = d.detail_target_ids.iter().rev().find_map(|&t| {
@@ -128,14 +132,14 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
         escrever(&json!({
             "janela": janela.filter(|j| !j.1).map(|j| j.0), "minimizado": janela.is_some_and(|j| j.1),
             "tamanhoPt": pt.len(), "npcap": npcap, "capturando": cap.is_running(), "jogo": jogo, "conectado": porta.current_port().is_some(),
-            "eu": {"nome": arm.local_character_name(), "power": meu},
+            "agora": agora, "eu": {"nome": arm.local_character_name(), "power": meu},
             "luta": {"alvo": d.target_name, "alvoId": if d.target_mode == "allTargets" { 0 } else { d.target_id }, "tempo": d.battle_time, "jogadores": jogadores},
             "alvo": alvo, "chefe": chefe,
             // Totais do jogo: pontos da semana e Kinah ganho no dia. O app mede a diferenca desde a entrada.
             "pa": arm.abyss_points_at(agora).map(|p| p.0), "paLimite": arm.abyss_points_at(agora).map(|p| p.1), "kinah": arm.kinah_today_at(agora),
         }));
         // Os seus golpes ja dados, em lotes curtos, para as marcas de costas e frente.
-        for _ in 0..5 {
+        for _ in 0..passos {
             tokio::time::sleep(Duration::from_millis(100)).await;
             // O mouse solto (menu, Alt) libera os paineis para arrastar; jogando, eles nao atrapalham.
             let solto = platform::window_detector::cursor_shown().unwrap_or(true);

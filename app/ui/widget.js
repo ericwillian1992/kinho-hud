@@ -3,13 +3,29 @@ const zoom = z => { document.documentElement.style.zoom = z; };
 let Sk = null;
 hud.info().then(async i => { if (id === 'skills') { const c = await hud.catalogo('skills'); $('c').className = 'barra'; Sk = new Skills($('c'), c.icones, solta); document.body.classList.add('livre', 'icones'); if (inteiro) document.body.classList.add('inteiro'); setInterval(() => Sk.passo(), 100); }
   $('t').textContent = i.mods.find(m => m.id === id).nome; pintar(i.pacote); });
+// Muda so o que mudou, para o painel nao piscar com cinco atualizacoes por segundo.
+function remendar(raiz, html) {
+  const t = document.createElement('template'); t.innerHTML = html;
+  const igual = (a, b) => a.nodeType === b.nodeType && a.nodeName === b.nodeName;
+  (function f(a, b) {
+    const A = [...a.childNodes], B = [...b.childNodes];
+    B.forEach((n, i) => {
+      const v = A[i]; if (!v) { a.append(n); return; } if (!igual(v, n)) { v.replaceWith(n); return; }
+      if (n.nodeType !== 1) { if (v.nodeValue !== n.nodeValue) v.nodeValue = n.nodeValue; return; }
+      for (const x of [...v.attributes]) if (!n.hasAttribute(x.name)) v.removeAttribute(x.name);
+      for (const x of n.attributes) if (v.getAttribute(x.name) !== x.value) v.setAttribute(x.name, x.value);
+      f(v, n);
+    });
+    A.slice(B.length).forEach(n => n.remove());
+  })(raiz, t.content);
+}
 function pintar(p) {
   document.documentElement.style.setProperty('--op', p.opacidade / 100); if (!pego) zoom(p.zoom[idJ]);
   const e = p.mods.find(m => m.id === id)?.estado; if (!e) return;
   if (id === 'skills' && !e.erro) { if (e.itens) Sk?.estado(e); return; }
   if (e.erro || !TELAS[id]) { $('c').innerHTML = marcar(esc(e.erro || 'Módulo sem tela')); return; }
   if (id === 'golpes' || id === 'eventos' && !e.lista) return;
-  const r = TELAS[id](e); $('info').textContent = r.info || ''; $('c').innerHTML = r.html; hud.enviar('altura', id, $('w').offsetHeight + 8);
+  const r = TELAS[id](e); $('info').textContent = r.info || ''; remendar($('c'), r.html); hud.enviar('altura', id, $('w').offsetHeight + 8);
 }
 // arrastar pela barra do nome, mudar o tamanho pelo canto
 let pego = false; const larga = () => { if (pego) { pego = false; hud.enviar('solta'); } };

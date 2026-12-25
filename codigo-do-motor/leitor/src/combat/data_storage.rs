@@ -1627,6 +1627,20 @@ impl DataStorage {
         std::mem::take(&mut *self.own_feed.lock())
     }
 
+    /// Kinho HUD: when each player last dealt damage, by entity. No clone of
+    /// the fight, so it can be asked several times a second.
+    pub fn last_hits(&self) -> HashMap<i32, i64> {
+        let inner = self.inner.read();
+        let mut m = HashMap::new();
+        for td in inner.target_combat.values() {
+            for (&id, a) in &td.actors {
+                let v = m.entry(id).or_insert(0);
+                *v = a.last_damage_time.max(*v);
+            }
+        }
+        m
+    }
+
     /// Your hits and your summons' since the last call, oldest first.
     pub fn take_own_hits(&self) -> Vec<OwnHit> {
         std::mem::take(&mut *self.own_hits.lock())

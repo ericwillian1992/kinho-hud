@@ -236,7 +236,7 @@ app.whenReady().then(() => {
     try { const s = await desktopCapturer.getSources({ types: ['screen'] }); cb({ video: s.find(x => x.display_id === String(tela().id)) || s[0] }); } catch { cb({}); }
   });
   for (const m of MODS) vivos[m.id] = m.criar({
-    motor: () => motor?.situacao(), opcoes: () => cfg.mod[m.id].opcoes, meuPower: () => +cfg.mod.inimigos?.opcoes.meupower || null, salvar, mudou: () => { mudou.t ||= setTimeout(() => { mudou.t = 0; const p = pacote(); for (const [id, j] of Object.entries(jan)) if (id.split(':')[0] === m.id && !j.isDestroyed()) j.webContents.send('estado', p); }, 40); }, temRegiao: r => !!cfg.mod[m.id].regioes[r], avisar, enviar: x => { const j = jan[m.id]; if (j && !j.isDestroyed()) j.webContents.send('evento', x); },
+    motor: () => motor?.situacao(), opcoes: () => cfg.mod[m.id].opcoes, meuPower: () => +cfg.mod.inimigos?.opcoes.meupower || null, salvar, refazer: () => { acertar(true); mandar(); }, mudou: () => { mudou.t ||= setTimeout(() => { mudou.t = 0; const p = pacote(); for (const [id, j] of Object.entries(jan)) if (id.split(':')[0] === m.id && !j.isDestroyed()) j.webContents.send('estado', p); }, 40); }, temRegiao: r => !!cfg.mod[m.id].regioes[r], avisar, enviar: x => { const j = jan[m.id]; if (j && !j.isDestroyed()) j.webContents.send('evento', x); },
     historico: x => { const h = json(HIST(), []); h.unshift({ modulo: m.id, ...x }); fs.writeFileSync(HIST(), JSON.stringify(h.slice(0, 500), null, 1)); painel?.webContents.send('historico', h.slice(0, 500)); },
   });
   atu = atualizacao.criar({

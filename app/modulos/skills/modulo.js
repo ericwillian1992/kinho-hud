@@ -16,7 +16,7 @@ module.exports = {
   // Cada item "sozinho" ganha a propria janelinha.
   janelas: o => daClasse(o).filter(x => x.onde === 'solta').slice(0, 12).map((x, i) => ({ id: 'skills:' + x.k, nome: x.nome, livre: true, inteiro: true, tamanho: x.tipo === 'buff' ? [250, 70] : [66, 66], inicio: g => [g.x + g.width * .36 + (x.tipo === 'buff' ? i % 3 * 260 : i * 72), g.y + g.height * (x.tipo === 'buff' ? .56 : .63)] })),
   opcoes: [
-    { id: 'classe', nome: 'Sua classe', tipo: 'escolha', valores: Object.entries(NOMES), padrao: '13' },
+    { id: 'classe', nome: 'Sua classe', tipo: 'escolha', valores: Object.entries(NOMES), padrao: '13', dica: 'Muda sozinha quando você troca de personagem e bate em alguma coisa.' },
     { id: 'quando', nome: 'Mostrar a skill', tipo: 'escolha', valores: [['sempre', 'Sempre, apagada na recarga'], ['recarga', 'Só durante a recarga'], ['pronta', 'Só quando está pronta']], padrao: 'sempre' },
     { id: 'colunas', nome: 'Ícones por linha na barra', tipo: 'numero', padrao: 6, dica: 'Use 1 para uma coluna em pé.' },
     { id: 'nivel', nome: 'Mostrar o nível da skill', tipo: 'liga', padrao: true, dica: 'O jogo informa os níveis quando você entra ou troca de mapa.' },
@@ -26,7 +26,10 @@ module.exports = {
   catalogo: () => ({ classes: Object.fromEntries(Object.entries(D.classes).map(([c, v]) => [c, [...v.skills.filter(s => s.ver).map(s => ({ k: 's' + s.g, nome: s.nome, icone: s.icone, tipo: 'skill' })), ...v.buffs.map(b => ({ k: 'b' + b.ids[0], nome: b.nome, icone: b.icone, tipo: 'buff' }))]])), icones: require('../../dados/icones-skills.json') }),
   criar(ctx) {
     const o0 = ctx.opcoes(), R = new Recargas(o0._mem, () => { ctx.opcoes()._mem = R.m; ctx.salvar(); });
+    let vista = null;
     return {
+      // Trocou de personagem: a lista passa para a classe dele.
+      aoMotor(x) { const e = x.luta.jogadores.find(j => j.eu), c = e && Object.keys(NOMES).find(k => NOMES[k] === e.classe); if (!c || c === vista) return; vista = c; if (String(ctx.opcoes().classe) !== c) { ctx.opcoes().classe = c; ctx.salvar(); ctx.refazer?.(); } },
       aoRec(l) { for (const x of l) R.ler(x); ctx.mudou(); },
       estado() {
         const o = ctx.opcoes(), t = Date.now();

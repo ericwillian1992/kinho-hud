@@ -21,7 +21,13 @@ a.deepEqual(de.lista.map(x => [x.nome, x.dano]), [['Amigo', 6000], ['Você', 200
 oD.quem = 'eu'; passa(D, 500, fora(99e6), eu(2500), ami(9000)); a.deepEqual(D.estado().lista.map(x => x.dano), [500]); 
 oD.quem = 'pt'; passa(D, 500, eu(2500), ami(9000)); rel += 20000; passa(D, 500, eu(2600), ami(9000)); a.equal(D.estado().total, 100); // luta nova depois da pausa
 passa(D, 500, eu(50), ami(10)); a.equal(D.estado().total, 100); // conta que diminui nao vira dano
-oD.quem = 'todos'; passa(D, 500, eu(60), ami(10), fora(700)); a.equal(D.estado().total, 710); Date.now = agora0;
+oD.quem = 'todos'; passa(D, 500, eu(60), ami(10), fora(700)); a.equal(D.estado().total, 710); 
+{ // cronometro: 90 s de golpes, lidos com atraso irregular, dao o DPS exato
+  const L2 = new (require('./modulos/dps/modulo')._teste.Luta)(), v = () => true; let dano = 0, ini = 5e6, fim = ini, lido = ini + 130, pior = 0;
+  for (let t = ini; t <= ini + 90000; t += 250) { dano += 31500; fim = t; while (lido < t + 250) { L2.ler([{ id: 1, eu: true, dano, ult: fim }], v, 0, lido, 15); if (lido - ini > 20000) pior = Math.max(pior, Math.abs(L2.j.eu.dano / L2.duracao() * 1000 / 126000 - 1)); lido += 170 + (lido % 90); } }
+  a.equal(L2.duracao(), 90000); a.equal(L2.j.eu.dano, dano); a.ok(pior < .015, 'oscilou ' + pior); a.equal(L2.relogio(ini + 91000), 91000); a.equal(L2.relogio(ini + 99000), 90000);
+}
+Date.now = agora0;
 const I = require('./modulos/inimigos/modulo').criar(ctx({ meupower: 1, linhas: 4 })); I.aoMotor(base); I.aoMotor(base); I.aoMotor({ ...base, alvo: { ...base.alvo, nome: 'Amigo', lado: 'ally' } }); a.equal(I.estado().lista.length, 1); a.equal(I.estado().alvo, null); a.equal(I.estado().eu, 219500);
 const Co = require('./modulos/contador/modulo').criar(ctx({ auto: true, mapas: '' })); Co.aoMotor(base); Co.acao('alternar'); Co.aoMotor(base); Co.aoMotor({ ...base, pa: 4105, kinah: 90 }); Co.aoMotor({ ...base, pa: 4105, kinah: 190 }); a.deepEqual(Co.estado().itens.map(x => x.ganho), [105, 100]);
 const Cs = require('./modulos/costas/modulo').criar(ctx({ pausa: 15, linhas: 5, so: 'pvp' })), G = (nome, costas, x = {}) => ({ nome, dano: 100, costas, frente: !costas, jogador: true, ...x });
