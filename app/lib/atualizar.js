@@ -28,7 +28,7 @@ function criar({ pasta, buscar, aoMudar, antesDeTrocar, reabrir }) {
       const v = JSON.parse(await pegar('versao.json'));
       if (!/^\d+\.\d+\.\d+$/.test(v.versao) || !Object.keys(v.arquivos).every(seguro)) throw new Error('lista invalida');
       if (maior(v.versao, local.versao)) { nova = v; muda({ fase: 'disponivel', nova: v.versao, novidades: (v.novidades || []).map(String), texto: '' }); }
-      else muda({ fase: 'parado', texto: aMao ? 'Você já está na versão mais nova.' : '' });
+      else muda({ fase: 'parado', texto: aMao ? 'Você já está na versão mais nova.' : s.texto });
     } catch (e) { aMao ? muda({ ...antes, texto: e.http === 404 ? 'Ainda não há versão publicada.' : 'Não consegui procurar agora. Confira a internet e tente de novo.' }) : 0; }
   }
   async function atualizar() {
