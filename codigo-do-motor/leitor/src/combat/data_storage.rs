@@ -730,6 +730,9 @@ pub struct DataStorage {
     own_charges: Mutex<OwnCharges>,
     /// Kinho HUD: your own skill uses, cooldown lists and buffs, in order.
     own_feed: Mutex<Vec<serde_json::Value>>,
+    /// Kinho HUD: every stack's count by instance (currencies too), and what
+    /// changed since the app last asked.
+    own_bag: Mutex<(HashMap<u32, u64>, bool, Vec<serde_json::Value>)>,
     /// Your quick-slot bar's slots (`capture::quick_slots`), with whose.
     skill_bar: Mutex<Option<(Option<String>, Vec<crate::capture::quick_slots::Slot>)>>,
     /// The character a meter started mid-game takes to be playing, with its
@@ -1257,6 +1260,7 @@ impl DataStorage {
             own_events: Mutex::new(OwnEvents::default()),
             own_charges: Mutex::new(OwnCharges::default()),
             own_feed: Mutex::new(Vec::new()),
+            own_bag: Mutex::new((HashMap::new(), false, Vec::new())),
             loot: Mutex::new(Default::default()),
             gathering: Mutex::new(Default::default()),
             power: Mutex::new(Default::default()),
@@ -1621,6 +1625,34 @@ impl DataStorage {
         if feed.len() < 4000 {
             feed.push(v);
         }
+    }
+
+    /// Kinho HUD: what an item record (`1B 56`) or the login's whole list
+    /// (`11 56`) says about your bag. A stack comes as its count before and
+    /// after; before is null when this run has not seen it.
+    pub fn note_own_bag(&self, packet: &[u8]) {
+        use crate::capture::inventory;
+        use serde_json::json;
+        let mut held = self.own_bag.lock();
+        if let Some(whole) = inventory::list(packet) {
+            held.0 = whole.values().map(|s| (s.instance, s.count)).collect();
+            held.1 = true;
+            return;
+        }
+        let Some(changed) = inventory::changes(packet) else { return };
+        let known = held.1;
+        for s in changed {
+            let before = if s.count == 0 { held.0.remove(&s.instance) } else { held.0.insert(s.instance, s.count) };
+            // The record's own word for it: 0 is an item that took a new place.
+            let new = packet.windows(14).any(|w| w[0] == 0 && w[1] <= 1 && w[2..6] == s.instance.to_le_bytes() && w[10..14] == s.item.to_le_bytes());
+            if held.2.len() < 4000 {
+                held.2.push(json!({"i": s.instance, "item": s.item, "de": before, "para": s.count, "novo": new, "lugar": s.place, "lista": known}));
+            }
+        }
+    }
+
+    pub fn take_own_bag(&self) -> Vec<serde_json::Value> {
+        std::mem::take(&mut self.own_bag.lock().2)
     }
 
     pub fn take_own_feed(&self) -> Vec<serde_json::Value> {
@@ -7065,6 +7097,27 @@ mod tests {
         assert_eq!(s.fight_server_id(), 2014, "a value no server has is not taken");
         s.note_self_server(0);
         assert_eq!(s.fight_server_id(), 1014, "a tutorial character's record forgets it");
+    }
+
+    #[test]
+    fn the_own_bag_tells_what_a_stack_gained() {
+        let rec = |change: u8, instance: u32, item: u32, count: u64| {
+            let mut p = vec![0x40, 0x1B, 0x56, 1, change, 0];
+            p.extend(instance.to_le_bytes());
+            p.extend([0, 5, 0, 0]);
+            p.extend(item.to_le_bytes());
+            p.extend(count.to_le_bytes());
+            p.push(1);
+            p.extend([0u8; 16]);
+            p
+        };
+        let s = DataStorage::new();
+        s.note_own_bag(&rec(0, 77, 930_100_001, 1007));
+        s.note_own_bag(&rec(1, 77, 930_100_001, 2014));
+        let got = s.take_own_bag();
+        assert_eq!(got.len(), 2);
+        assert_eq!((&got[0]["novo"], &got[0]["de"]), (&serde_json::json!(true), &serde_json::Value::Null));
+        assert_eq!((&got[1]["novo"], &got[1]["de"], &got[1]["para"]), (&serde_json::json!(false), &serde_json::json!(1007), &serde_json::json!(2014)));
     }
 
     #[test]

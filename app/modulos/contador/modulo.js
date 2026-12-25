@@ -1,4 +1,31 @@
 const { numero } = require('../../lib/numeros');
+const ITENS = require('../../dados/itens.json'); // id: [raridade 0 a 4, nome, 1 se for de refino]. Tabelas do A2 Tools, GPL-3.0.
+const KINAH = [930100001, 930100031]; // vinculado e comum: o jogo guarda os dois separados
+// Desenho de cada tipo de item, pelo comeco do numero dele.
+const tipoDe = i => { const p = String(i); return ITENS[i]?.[2] ? 'pedra' : /^(10|11[0-4])/.test(p) ? 'arma' : /^115/.test(p) ? 'escudo' : /^2/.test(p) ? 'armadura' : /^3/.test(p) ? 'joia' : /^6/.test(p) ? 'material' : /Ba[úu]/.test(ITENS[i]?.[1] || '') ? 'bau' : 'outro'; };
+// O que entrou na mochila durante a contagem.
+class Saque {
+  constructor() { this.pecas = new Set(); this.zerar(); }
+  zerar() { this.kinah = 0; this.abates = 0; this.d = new Map(); this.r = new Map(); this.ultimo = null; this.viu = false; }
+  ler(s, conta) {
+    const cai = new Map(); for (const [i, n] of s.cai || []) cai.set(i, n); this.cai = [...(this.cai || []).filter(x => Date.now() - x[0] < 8000), ...[...cai].map(x => [Date.now(), ...x])];
+    if (conta) this.abates += s.abates || 0;
+    for (const b of s.bolsa || []) {
+      const moeda = KINAH.includes(b.item), I = ITENS[b.item], peca = /^[1-3]/.test(b.item); if (moeda) this.viu = true;
+      if (b.lugar === 15 || b.lugar === 2 || !b.para) continue; // armazem
+      let n;
+      if (peca) { n = b.novo && !this.pecas.has(b.i) ? 1 : 0; this.pecas.add(b.i); }
+      else if (b.de != null) n = b.para - b.de;
+      else if (moeda) n = b.lista ? b.para : 0; // sem saber quanto havia, a primeira leitura so marca o comeco
+      else n = b.novo ? b.para : this.cai.findLast(x => x[1] === b.item)?.[2] || 1;
+      if (!conta || n <= 0) continue;
+      if (moeda) { this.kinah += n; continue; }
+      if (!I || (!I[2] && I[0] < 3)) continue;
+      const M = I[2] ? this.r : this.d; M.set(b.item, (M.get(b.item) || 0) + n); if (!I[2]) this.ultimo = I[1];
+    }
+  }
+  lista(M) { return [...M].map(([id, n]) => ({ id, n, nome: ITENS[id][1], cor: ITENS[id][0], tipo: tipoDe(id) })).sort((a, b) => b.cor - a.cor); }
+}
 // So aceita um valor depois de ler igual duas vezes, para um erro de leitura nao virar ganho.
 class Medidor {
   constructor() { this.zerar(); }
@@ -21,8 +48,8 @@ class Medidor {
   }
 }
 module.exports = {
-  id: 'contador', nome: 'Abismo', descricao: 'Pontos de Abismo e Kinah ganhos desde que você entrou.',
-  usaMotor: true, tamanho: [330, 170],
+  id: 'contador', nome: 'Abismo', descricao: 'Kinah, Pontos de Abismo, itens dourados e de refino que caíram desde que você começou.',
+  usaMotor: true, tamanho: [400, 230],
   regioes: [
     { id: 'pa', nome: 'Pontos de Abismo', tipo: 'numero', dica: 'Marque só o número, sem o ícone.' },
     { id: 'kinah', nome: 'Kinah', tipo: 'numero', dica: 'Marque só o número.' },
@@ -34,15 +61,16 @@ module.exports = {
   ],
   acoes: [{ id: 'alternar', nome: 'Começar / parar' }, { id: 'zerar', nome: 'Zerar' }],
   criar(ctx) {
-    const m = { pa: new Medidor(), kinah: new Medidor() }; let ini = null, soma = 0, fora = 0, dentro = 0, auto = false, d = null;
+    const m = { pa: new Medidor(), kinah: new Medidor() }, S = new Saque(), kin = () => Math.max(S.kinah, m.kinah.ganho); let ini = null, soma = 0, fora = 0, dentro = 0, auto = false, d = null;
     const seg = () => Math.round((soma + (ini ? Date.now() - ini : 0)) / 1000);
-    const zerar = () => { m.pa.zerar(); m.kinah.zerar(); soma = 0; if (ini) ini = Date.now(); };
-    const guardar = () => { if (seg() > 20) ctx.historico({ quando: new Date().toISOString(), segundos: seg(), pa: m.pa.ganho, kinah: m.kinah.ganho }); };
+    const zerar = () => { m.pa.zerar(); m.kinah.zerar(); S.zerar(); soma = 0; if (ini) ini = Date.now(); };
+    const guardar = () => { if (seg() > 20) ctx.historico({ quando: new Date().toISOString(), segundos: seg(), pa: m.pa.ganho, kinah: kin(), abates: S.abates, dourados: S.lista(S.d).map(x => ({ nome: x.nome, n: x.n })), refino: S.lista(S.r).map(x => ({ nome: x.nome, n: x.n })) }); };
     const comecar = () => { zerar(); ini = Date.now(); };
     const parar = () => { soma += Date.now() - ini; ini = null; auto = false; guardar(); };
     const direto = k => !!d && d[k] != null;
     return {
       aoMotor(x) { d = x; if (ini) for (const k of ['pa', 'kinah']) m[k].exato(x[k]); },
+      aoSaque(s) { S.ler(s, !!ini); if (ini) ctx.mudou?.(); },
       aoLer(id, txt) {
         if (id === 'mapa') {
           const o = ctx.opcoes(); if (!o.auto) return;
@@ -57,9 +85,9 @@ module.exports = {
       acao(a) { if (a === 'alternar') ini ? parar() : comecar(); if (a === 'zerar') zerar(); },
       estado() {
         const s = seg(), h = v => s > 60 ? Math.round(v / s * 3600) : null;
-        return { rodando: !!ini, segundos: s, itens: ['pa', 'kinah'].map(k => ({ id: k, nome: k === 'pa' ? 'Pontos de Abismo' : 'Kinah', ganho: m[k].ganho, atual: m[k].atual, hora: h(m[k].ganho), configurado: direto(k) || ctx.temRegiao(k), esperando: !!d && d.conectado && !direto(k) })), motor: ctx.motor() };
+        return { rodando: !!ini, segundos: s, itens: ['pa', 'kinah'].map(k => ({ id: k, nome: k === 'pa' ? 'Pontos de Abismo' : 'Kinah', ganho: k === 'pa' ? m.pa.ganho : kin(), atual: m[k].atual, hora: h(k === 'pa' ? m.pa.ganho : kin()), configurado: direto(k) || (k === 'kinah' && S.viu) || ctx.temRegiao(k), esperando: !!d && d.conectado && !direto(k) })), abates: S.abates, abatesHora: h(S.abates), dourados: S.lista(S.d), refino: S.lista(S.r), douradosHora: s > 60 ? [...S.d.values()].reduce((a, b) => a + b, 0) / s * 3600 : null, ultimo: S.ultimo, motor: ctx.motor() };
       },
     };
   },
-  _teste: { Medidor },
+  _teste: { Medidor, Saque },
 };

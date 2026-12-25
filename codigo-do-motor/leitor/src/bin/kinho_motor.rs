@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use a2tools_dps_meter_lib::capture::{abnormal, captured_payload::CapturedPayload, combat_port_detector::CombatPortDetector, pcap_capturer::PcapCapturer};
+use a2tools_dps_meter_lib::capture::{abnormal, captured_payload::CapturedPayload, loot::LootEvent, combat_port_detector::CombatPortDetector, pcap_capturer::PcapCapturer};
 use a2tools_dps_meter_lib::combat::{capture_dispatcher::CaptureDispatcher, data_storage::DataStorage, dps_calculator::DpsCalculator, ping_tracker::PingTracker};
 use a2tools_dps_meter_lib::i18n::lookup::{load_language, NpcLookup, SkillLookup};
 use a2tools_dps_meter_lib::{clock, data_files, platform};
@@ -71,7 +71,7 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
         simulacao::comecar(arm.clone());
     }
 
-    let (mut seq, mut ficha, mut niveis) = (0, 0, 0);
+    let (mut seq, mut ficha, mut niveis, mut saques) = (0, 0, 0, 0);
     let mut alvo = Value::Null;
     let mut npcap = false;
     let mut volta = 0u32;
@@ -147,6 +147,22 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
                 mouse = solto;
                 escrever(&json!({"mouse": mouse}));
             }
+            // O que entrou na mochila, os drops a vista e os monstros que voce matou.
+            let bolsa = arm.take_own_bag();
+            let (mut cai, mut abates) = (Vec::new(), 0);
+            if let Some((s, l)) = arm.loot_since(saques) {
+                saques = s;
+                for e in l {
+                    match e {
+                        LootEvent::Drops { drops, .. } => cai.extend(drops.iter().map(|d| json!([d.item, d.count, d.owner]))),
+                        LootEvent::Kill { by_you: true, .. } => abates += 1,
+                        _ => {}
+                    }
+                }
+            }
+            if !bolsa.is_empty() || !cai.is_empty() || abates > 0 {
+                escrever(&json!({"saque": {"bolsa": bolsa, "cai": cai, "abates": abates}}));
+            }
             let r = arm.take_own_feed();
             if !r.is_empty() {
                 escrever(&json!({"rec": r}));
@@ -217,6 +233,15 @@ mod simulacao {
                     c.extend([0u8; 13]);
                     arm.note_own_feed(t, &quadro(c));
                 }
+                // Mochila: Kinah vinculado, pedra de aprimoramento e, as vezes, um item dourado.
+                let mut item = |muda: u8, inst: u32, item: u32, total: u64| {
+                    let mut c = vec![0x1B, 0x56, 1, muda, 0];
+                    c.extend(inst.to_le_bytes()); c.extend([0, 5, 0, 0]); c.extend(item.to_le_bytes()); c.extend(total.to_le_bytes()); c.push(1); c.extend([0u8; 16]);
+                    arm.note_own_bag(&quadro(c));
+                };
+                if n % 3 == 0 { item(1, 77, 930_100_001, 500_000 + n / 3 * 1007); }
+                if n % 8 == 0 { item(1, 78, 930_100_023, 900 + n / 8); }
+                if n % 20 == 10 { item(0, 5000 + n as u32, 110_130_007, 1); }
                 if n == 12 { arm.note_own_combat_power(221_040); } // trocou de equipamento
                 std::thread::sleep(Duration::from_millis(400));
             }

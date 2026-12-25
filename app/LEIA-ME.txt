@@ -20,6 +20,10 @@ MOVER E MUDAR O TAMANHO
 Passe o mouse no painel: arraste pelo nome e puxe o canto amarelo de baixo para aumentar ou diminuir. Cada um e separado.
 O resto do painel deixa o clique passar para o jogo.
 
+ABISMO
+Ctrl+Shift+F9 comeca e para a contagem. Mostra Kinah (vinculado e comum), abates, Pontos de Abismo, itens dourados e de refino.
+So conta o que entra na sua mochila depois que voce comeca. Gastar Kinah nao desconta.
+
 SKILLS E BUFFS
 Em Skills, escolha para cada uma: Barra (ficam juntas) ou Solta (painel proprio, para arrastar para onde quiser).
 O numero do meio e o tempo que falta. O do canto de cima sao as cargas. A recarga usa a sua reducao de recarga e se corrige sozinha.

@@ -5,12 +5,19 @@ const tempo = s => { s = Math.max(0, s); const h = Math.floor(s / 3600), m = Mat
 const marcar = t => `<div class="vazio">${t}</div>`;
 // Arquivo do simbolo e cor de cada classe.
 const CLASSE = { Gladiador: ['gladiador', '#5fc4e8'], Templário: ['templario', '#6f8fe8'], Assassino: ['assassino', '#6fce6a'], Arqueiro: ['arqueiro', '#3fbf86'], Feiticeiro: ['feiticeiro', '#8c5be8'], Espiritualista: ['espiritualista', '#d34fd0'], Clérigo: ['clerigo', '#e3c04f'], Chanter: ['chanter', '#f08a2c'], Lutador: ['lutador', '#d8344e'] };
+const RARO = ['#a9b4c0', '#4fce6b', '#4f9dff', '#f0a93a', '#ff6a3d'];
+const G = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const GLIFO = { arma: G('M20 3l-9.5 9.5 1.5 1.5L21.5 4.5V3zM8.5 11l4.5 4.5-1.5 1.5-1.6-1.6L6 19.3 4.7 18l3.900-3.900L7 12.5z'), escudo: G('M12 3l8 3v6c0 4.5-3.3 7.8-8 9.5C7.3 19.8 4 16.5 4 12V6z'), armadura: G('M8 3l4 2 4-2 5 4-2.5 4L17 10v10H7V10l-1.5 1L3 7z'), joia: G('M9 3h6l1.5 2.5L12 9 7.5 5.5zM12 9.5a6 6 0 110 12 6 6 0 010-12zm0 2.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z'), pedra: G('M7.5 3h9L21 9l-9 12L3 9zM8.5 9L12 17l3.5-8z'), material: G('M4 16l3-8 5-3 6 2 3 7-3 5H8z'), bau: G('M5 5h14l2 5v9H3v-9zM10 11v4h4v-4z'), outro: G('M12 3l2.7 5.8 6.3.8-4.600 4.3 1.200 6.200L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.3-.8z'), moeda: G('M12 3a9 9 0 110 18 9 9 0 010-18zm0 4l-4 5 4 5 4-5z'), caveira: G('M12 3c5 0 8 3.200 8 7.5 0 2.5-1.200 4.3-3 5.5v4H7v-4c-1.8-1.200-3-3-3-5.5C4 6.200 7 3 12 3zM8.5 9.5a1.8 1.8 0 100 3.600 1.8 1.8 0 000-3.600zm7 0a1.8 1.8 0 100 3.600 1.8 1.8 0 000-3.600z') };
 const TELAS = {
   eventos: e => ({ html: e.lista.slice(0, e.linhas).map(x => `<div class="l"><span>${esc(x.nome)}</span>${x.ativo ? `<span class="n g">aberto ${tempo(x.ativo)}</span>` : `<span class="n ${x.falta < 600 ? 'o' : ''}">${tempo(x.falta)}</span>`}</div>`).join('') }),
-  contador: e => ({
-    info: e.rodando ? tempo(e.segundos) : e.segundos ? tempo(e.segundos) + ', parado' : 'parado',
-    html: e.itens.map(i => `<div class="l"><span>${i.nome}</span>${i.configurado ? `<span class="f">${i.hora ? curto(i.hora) + '/h' : ''}</span><span class="n big ${i.ganho ? 'g' : ''}">+${fmt.format(i.ganho)}</span>` : `<span class="f">${i.esperando ? 'aparece no próximo ganho' : 'esperando o jogo'}</span>`}</div>`).join('') + (e.rodando || e.segundos ? '' : marcar('Ctrl+Shift+F9 para começar')),
-  }),
+  contador: e => {
+    const [pa, k] = e.itens, bl = (c, ic, hora, tot, x) => `<div style="--c:${c}"><b>${GLIFO[ic]}${hora}</b><small>${tot} ${x}</small></div>`, h = (v, f) => v == null ? '–' : f(v) + '/h', nd = e.dourados.reduce((s, x) => s + x.n, 0);
+    const fila = (nome, cor, l) => `<div class="fl"><span style="color:${cor}">${nome}</span><div>${l.slice(0, 16).map(x => `<span class="it" title="${esc(x.nome)}" style="--c:${RARO[x.cor]}">${GLIFO[x.tipo]}<b>${x.n > 9999 ? curto(x.n) : x.n}</b></span>`).join('') || '<small>nada ainda</small>'}</div></div>`;
+    return { info: e.rodando ? tempo(e.segundos) : e.segundos ? tempo(e.segundos) + ', parado' : 'parado', html:
+      `<div class="tres3">${bl('#f0a93a', 'arma', h(e.douradosHora, v => v.toFixed(1).replace('.', ',')), nd, nd === 1 ? 'dourado' : 'dourados')}${bl('#dfe6ee', 'caveira', h(e.abatesHora, curto), fmt.format(e.abates), 'abates')}${bl('#ff8a4a', 'moeda', h(k.hora, curto), '+' + curto(k.ganho), 'Kinah')}</div>` +
+      fila('DOURADOS', '#f0a93a', e.dourados) + (e.ultimo ? `<div class="ult">Último: ${esc(e.ultimo)}</div>` : '') + fila('REFINO', '#b39bff', e.refino) +
+      `<div class="fl"><span style="color:var(--ciano)">PONTOS</span><div class="pt">${pa.configurado ? `Abismo <b class="g">+${fmt.format(pa.ganho)}</b>${pa.hora ? `<small>${curto(pa.hora)}/h</small>` : ''}` : '<small>esperando o jogo informar</small>'}</div></div>` };
+  },
   inimigos: e => {
     const dif = p => { const d = p - e.eu; return `<span class="${d > 0 ? 'v' : 'g'}">${d > 0 ? '+' : '−'}${curto(Math.abs(d))}</span>`; };
     return { info: 'você ' + curto(e.eu), html: (!e.configurado ? marcar(esc(e.motor?.texto || 'Ligando')) : e.alvo ? `<div class="alvo"><b class="o">${curto(e.alvo.power)}</b><span>${e.alvo.nome ? esc(e.alvo.nome) + ', ' : ''}${esc(e.alvo.classe)}<br><span class="f">GS ${e.alvo.gs ? fmt.format(e.alvo.gs) : '–'}</span></span><span class="d">${e.alvo.power ? dif(e.alvo.power) : ''}</span></div>` : marcar('Nenhum inimigo selecionado')) +
