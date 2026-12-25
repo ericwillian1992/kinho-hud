@@ -16,6 +16,17 @@ function menu() {
 function campo(o, v, muda) {
   const dica = o.dica ? el('small', {}, o.dica) : '';
   if (o.tipo === 'varios') { const s = new Set(v); return el('div', { className: 'campo' }, o.nome, dica, el('div', { className: 'varios' }, ...o.valores.map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', checked: s.has(k), onchange: e => { e.target.checked ? s.add(k) : s.delete(k); muda([...s]); } }), n)))); }
+  if (o.tipo === 'skills') {
+    const box = el('div', { className: 'campo' }, 'Escolha onde cada uma aparece', el('small', {}, 'Barra: ficam juntas, na ordem em que você escolher. Solta: tem o próprio lugar, e você arrasta para onde quiser.'), el('div', { className: 'escolher' }));
+    hud.catalogo(sel).then(c => {
+      const cls = I.cfg.mod[sel].opcoes.classe, L = c.classes[cls] || [];
+      box.lastChild.replaceChildren(...['skill', 'buff'].flatMap(t => [el('h4', {}, t === 'skill' ? 'Skills' : 'Buffs'), ...L.filter(x => x.tipo === t).map(x => {
+        const s = el('div', { className: 'tres', role: 'group', ariaLabel: x.nome }), pinta = () => { const a = v.find(y => y.k === x.k)?.onde || ''; s.replaceChildren(...[['', 'Não'], ['barra', 'Barra'], ['solta', 'Solta']].map(([k, n]) => el('button', { className: k === a ? 'on' : '', ariaPressed: k === a, onclick: () => { v = v.filter(y => y.k !== x.k); if (k) v.push({ k: x.k, onde: k }); muda(v); pinta(); } }, n))); };
+        pinta(); return el('div', { className: 'esc' }, el('img', { src: c.icones[x.icone] || '', alt: '' }), el('span', {}, x.nome), s);
+      })]));
+    });
+    return box;
+  }
   if (o.tipo === 'texto') return el('label', { className: 'campo' }, o.nome, dica, el('textarea', { value: v, spellcheck: false, oninput: e => muda(e.target.value) }));
   const e = o.tipo === 'escolha' ? el('select', { onchange: x => muda(x.target.value) }, ...o.valores.map(k => Array.isArray(k) ? el('option', { value: k[0], selected: k[0] == v }, k[1]) : el('option', { selected: k == v }, String(k))))
     : o.tipo === 'liga' ? el('input', { type: 'checkbox', checked: v, onchange: x => muda(x.target.checked) })
@@ -34,12 +45,13 @@ if (m.usaMotor) C.append(el('div', { id: 'motor', className: 'motor' }, el('span
   C.append(campo({ nome: 'Tamanho deste painel', tipo: 'faixa', min: 50, max: 250, dica: 'Ou puxe o canto dele no jogo.' }, c.tam, v => { c.tam = v; hud.enviar('tamanho', m.id, v); }), el('p', {}, el('button', { className: 'btn', onclick: () => { hud.enviar('posicoes', m.id); c.tam = 100; montar(); } }, 'Voltar este painel ao lugar e tamanho iniciais')));
   if (m.acoes.length) C.append(el('p', {}, ...m.acoes.flatMap(a => [el('button', { className: 'btn', onclick: () => hud.enviar('acao', m.id, a.id) }, a.nome), ' '])));
   if (m.regioes.length) C.append(el('h3', {}, 'Leitura pela tela (reserva)'), el('p', { className: 'desc' }, 'O app já pega estes valores direto do jogo. Marque as áreas só se ele não conseguir conectar.'), ...m.regioes.map(r => { const t = c.regioes[r.id]; return el('div', { className: 'item' }, el('div', {}, r.nome, el('small', {}, r.dica), t ? el('div', { className: 'lido', id: 'lido-' + r.id }) : ''), t ? el('button', { className: 'btn', onclick: () => { delete c.regioes[r.id]; hud.enviar('apagar-regiao', m.id, r.id); montar(); } }, 'Remover') : '', el('button', { className: 'btn', onclick: () => hud.enviar('calibrar', m.id, r.id) }, t ? 'Refazer' : 'Marcar área')); }));
-  if (m.opcoes.length) C.append(el('h3', {}, 'Opções'), ...m.opcoes.map(o => campo(o, c.opcoes[o.id], v => { c.opcoes[o.id] = v; hud.enviar('opcao', m.id, o.id, v); })));
+  if (m.opcoes.length) C.append(el('h3', {}, 'Opções'), ...m.opcoes.map(o => campo(o, c.opcoes[o.id], v => { c.opcoes[o.id] = v; hud.enviar('opcao', m.id, o.id, v); if (o.id === 'classe') montar(); })));
   if (m.id === 'contador') { const h = I.historico.filter(x => x.modulo === 'contador').slice(0, 15); C.append(el('h3', {}, 'Idas anteriores')); if (!h.length) C.append(el('p', { className: 'desc' }, 'As próximas idas ao Abismo aparecem aqui quando você parar a contagem.')); else { const t = el('table'); t.innerHTML = '<tr><th>Quando</th><th class="n">Tempo</th><th class="n">Pontos</th><th class="n">Kinah</th></tr>' + h.map(x => `<tr><td>${new Date(x.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td class="n">${tempo(x.segundos)}</td><td class="n">${fmt.format(x.pa)}</td><td class="n">${fmt.format(x.kinah)}</td></tr>`).join(''); C.append(t); } }
   if (m.id === 'costas') { const h = I.historico.filter(x => x.modulo === 'costas').slice(0, 20); C.append(el('h3', {}, 'Lutas anteriores')); if (!h.length) C.append(el('p', { className: 'desc' }, 'As próximas lutas com 5 golpes ou mais aparecem aqui.')); else { const t = el('table'); t.innerHTML = '<tr><th>Quando</th><th>Contra</th><th class="n">Golpes</th><th class="n">Dano</th><th class="n">Costas</th></tr>' + h.map(x => `<tr><td>${new Date(x.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td>${x.pvp ? 'Jogador' : 'Monstro'}</td><td class="n">${x.golpes}</td><td class="n">${curto(x.dano)}</td><td class="n">${Math.round(x.costas * 100)}%</td></tr>`).join(''); C.append(t); } }
   if (m.id === 'eventos') C.append(el('p', { className: 'desc' }, 'Horários da comunidade (shugo.gg), consultados em 24/12/2026. A NCSOFT não publicou os horários do Global, então confira o primeiro de cada um no jogo.'));
-  vivo();
+  PS = null; vivo();
 }
+let PS = null, IC = null; hud.catalogo('skills').then(c => { IC = c?.icones; }); setInterval(() => PS?.passo(), 100);
 function geral() {
   const g = (k, o) => campo(o, k === 'tela' ? I.telaAtual : I.cfg[k], v => { I.cfg[k] = v; if (k === 'tela') I.telaAtual = v; hud.enviar('geral', k, v); });
   C.append(el('h2', {}, 'Ajustes gerais'), el('p', { className: 'desc' }, 'Use o jogo em modo janela sem borda. Os painéis acompanham a janela dele. Em tela cheia exclusiva eles podem ficar atrás do jogo.'),
@@ -53,6 +65,7 @@ function geral() {
 function vivo() {
   const p = I.pacote; $('erro').hidden = !p.estadoCaptura; $('erro').textContent = p.estadoCaptura; const m = p.mods.find(x => x.id === sel); if (!m) return;
   if ($('motor') && p.motor) { $('motorT').textContent = p.motor.texto; $('motor').classList.toggle('ok', p.motor.ok); $('motorB').hidden = !p.motor.npcap; }
+  if (sel === 'skills' && I.cfg.mod.skills.ligado && m.estado.itens) { if (!IC) return; if (!PS) { $('pv').replaceChildren(); $('pv').className = 'barra'; PS = new Skills($('pv'), IC); PS.fantasma = true; } PS.estado({ ...m.estado, itens: m.estado.itens.map(x => ({ ...x, onde: 'barra' })) }); return; }
   if (I.cfg.mod[sel].ligado && Object.keys(m.estado).length && !m.estado.erro) { const r = TELAS[sel]?.(m.estado); if (r) { $('pv').innerHTML = r.html; $('pi').textContent = r.info || ''; } } else $('pv').innerHTML = marcar(m.estado.erro ? esc(m.estado.erro) : 'Desligado');
   for (const e of document.querySelectorAll('.lido')) { const t = p.lido[sel + '.' + e.id.slice(5)]; e.textContent = t === undefined ? 'Área marcada, esperando a primeira leitura' : t ? 'Lendo: ' + t : 'Nada visível nessa área agora'; }
 }

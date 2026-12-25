@@ -20,6 +20,10 @@ MOVER E MUDAR O TAMANHO
 Passe o mouse no painel: arraste pelo nome e puxe o canto amarelo de baixo para aumentar ou diminuir. Cada um e separado.
 O resto do painel deixa o clique passar para o jogo.
 
+SKILLS E BUFFS
+Em Skills, escolha para cada uma: Barra (ficam juntas) ou Solta (painel proprio, para arrastar para onde quiser).
+O numero do meio e o tempo que falta. O do canto de cima sao as cargas. A recarga usa a sua reducao de recarga e se corrige sozinha.
+
 DPS DA PT
 Por padrao aparecem so voce e a sua PT. O jogo manda a lista quando a PT muda ou quando voce troca de mapa.
 Se alguem da PT faltar, troque de mapa com o app aberto.
@@ -44,5 +48,5 @@ Os horarios dos eventos ficam em resources\app\dados\eventos.json.
 
 LICENCA
 O motor usa o codigo do A2Tools DPS Meter (https://github.com/taengu/A2Tools-DPS-Meter), licenca GPL-3.0, modificado em
-24/12/2026. Por isso o Kinho HUD tambem e GPL-3.0: se voce passar o app para outras pessoas, mande junto a pasta
+24/12/2026. A conta das recargas e os icones vem do plugin Cooldowns (https://github.com/taengu/A2Tools-Plugins), tambem GPL-3.0. Por isso o Kinho HUD tambem e GPL-3.0: se voce passar o app para outras pessoas, mande junto a pasta
 "codigo-do-motor" e o arquivo LICENCA-GPL-3.0.txt.

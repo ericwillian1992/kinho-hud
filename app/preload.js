@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer: i } = require('electron');
 contextBridge.exposeInMainWorld('hud', {
-  info: () => i.invoke('info'), testar: (p, t) => i.invoke('testar', p, t),
+  info: () => i.invoke('info'), catalogo: id => i.invoke('catalogo', id), testar: (p, t) => i.invoke('testar', p, t),
   enviar: (canal, ...a) => { if (['opcao', 'ligar', 'geral', 'acao', 'calibrar', 'apagar-regiao', 'posicoes', 'regiao', 'recortes', 'foto', 'captura-erro', 'captura-ok', 'npcap', 'altura', 'pega', 'solta', 'tamanho', 'procurar', 'atualizar'].includes(canal)) i.send(canal, ...a); },
   ouvir: (canal, f) => { if (['estado', 'evento', 'historico', 'aviso', 'cortar', 'foto', 'calibrar', 'quadro', 'atualizacao'].includes(canal)) i.on(canal, (_, ...a) => f(...a)); },
 });

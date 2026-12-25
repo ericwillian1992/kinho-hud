@@ -1,17 +1,20 @@
-const id = new URLSearchParams(location.search).get('id'), $ = i => document.getElementById(i);
+const idJ = new URLSearchParams(location.search).get('id'), [id, solta] = idJ.split(':'), inteiro = !!solta, $ = i => document.getElementById(i);
 const zoom = z => { document.documentElement.style.zoom = z; };
-hud.info().then(i => { $('t').textContent = i.mods.find(m => m.id === id).nome; pintar(i.pacote); });
+let Sk = null;
+hud.info().then(async i => { if (id === 'skills') { const c = await hud.catalogo('skills'); $('c').className = 'barra'; Sk = new Skills($('c'), c.icones, solta); document.body.classList.add('livre', 'icones'); if (inteiro) document.body.classList.add('inteiro'); setInterval(() => Sk.passo(), 100); }
+  $('t').textContent = i.mods.find(m => m.id === id).nome; pintar(i.pacote); });
 function pintar(p) {
-  document.documentElement.style.setProperty('--op', p.opacidade / 100); if (!pego) zoom(p.zoom[id]);
+  document.documentElement.style.setProperty('--op', p.opacidade / 100); if (!pego) zoom(p.zoom[idJ]);
   const e = p.mods.find(m => m.id === id)?.estado; if (!e) return;
+  if (id === 'skills' && !e.erro) { if (e.itens) Sk?.estado(e); return; }
   if (e.erro || !TELAS[id]) { $('c').innerHTML = marcar(esc(e.erro || 'Módulo sem tela')); return; }
   if (id === 'golpes' || id === 'eventos' && !e.lista) return;
   const r = TELAS[id](e); $('info').textContent = r.info || ''; $('c').innerHTML = r.html; hud.enviar('altura', id, $('w').offsetHeight + 8);
 }
 // arrastar pela barra do nome, mudar o tamanho pelo canto
 let pego = false; const larga = () => { if (pego) { pego = false; hud.enviar('solta'); } };
-hud.ouvir('quadro', q => { document.body.classList.toggle('perto', q.perto); zoom(q.zoom); });
-for (const [e, tipo] of [[document.querySelector('header'), 'barra'], [$('canto'), 'canto']]) {
+hud.ouvir('quadro', q => { document.body.classList.toggle('perto', q.perto); zoom(q.zoom); if (Sk) { Sk.fantasma = q.perto; Sk.passo(); } });
+for (const [e, tipo] of [[inteiro ? $('w') : document.querySelector('header'), 'barra'], [$('canto'), 'canto']]) {
   e.onpointerdown = v => { if (v.button) return; e.setPointerCapture(v.pointerId); pego = true; hud.enviar('pega', tipo); };
   e.onpointerup = e.onpointercancel = e.onlostpointercapture = larga; e.onpointermove = v => { if (!v.buttons) larga(); };
 }

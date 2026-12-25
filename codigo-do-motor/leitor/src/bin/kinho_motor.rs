@@ -64,14 +64,14 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
 
     let (tx, rx) = tokio::sync::mpsc::channel::<CapturedPayload>(4096);
     let cap = PcapCapturer::new(tx, porta.clone());
-    let mut desp = CaptureDispatcher::new(arm.clone(), hab, npc, porta.clone(), ping);
+    let mut desp = CaptureDispatcher::new(arm.clone(), hab, npc.clone(), porta.clone(), ping);
     desp.set_dot_skill_ids(dots.iter().copied().collect());
     tokio::spawn(async move { desp.run(rx).await });
     if simular {
         simulacao::comecar(arm.clone());
     }
 
-    let mut seq = 0;
+    let (mut seq, mut ficha, mut niveis) = (0, 0, 0);
     let mut alvo = Value::Null;
     let mut npcap = false;
     let mut volta = 0u32;
@@ -106,13 +106,31 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             let power = if sou { meu } else { None }.or((p.combat_power > 0).then_some(p.combat_power));
             json!({"id": id, "nome": p.nickname, "classe": p.job, "power": power, "gs": (p.gear_score > 0).then_some(p.gear_score), "dps": p.dps.round(), "dano": p.amount.round(), "eu": sou, "pt": pt.contains_key(p.nickname.trim())})
         }).collect();
+        // O chefe que voces estao batendo, com a vida que o jogo informa.
+        let chefe = d.detail_target_ids.iter().rev().find_map(|&t| {
+            let cod = arm.mob_code(t)?;
+            let (total, resta) = (arm.get_mob_hp(t).filter(|&h| h > 0)?, arm.get_mob_current_hp(t)?);
+            (npc.is_boss(cod) && !npc.is_training_dummy(cod) && resta > 0 && !arm.is_dead(t)).then(|| json!({"nome": npc.get_npc_name(cod), "vida": resta, "total": total}))
+        });
+        // Recarga (percentual) e niveis das suas skills, quando o jogo ja informou.
+        if let Some((s, f)) = arm.own_stats_since(ficha) {
+            ficha = s;
+            if f.whole {
+                let v = |k: u16| f64::from(f.values.get(&k).copied().unwrap_or(0));
+                escrever(&json!({"rec": [{"t": "reducao", "v": (v(215) - v(385)) / 100.0}]}));
+            }
+        }
+        if let Some((s, _, k)) = arm.skills_since(niveis) {
+            niveis = s;
+            escrever(&json!({"rec": [{"t": "niveis", "l": k.levels.iter().map(|l| json!([l.skill, l.level])).collect::<Vec<_>>()}]}));
+        }
         let janela = if jogo { platform::window_detector::game_client_rect() } else { None };
         escrever(&json!({
             "janela": janela.filter(|j| !j.1).map(|j| j.0), "minimizado": janela.is_some_and(|j| j.1),
             "tamanhoPt": pt.len(), "npcap": npcap, "capturando": cap.is_running(), "jogo": jogo, "conectado": porta.current_port().is_some(),
             "eu": {"nome": arm.local_character_name(), "power": meu},
             "luta": {"alvo": d.target_name, "alvoId": if d.target_mode == "allTargets" { 0 } else { d.target_id }, "tempo": d.battle_time, "jogadores": jogadores},
-            "alvo": alvo,
+            "alvo": alvo, "chefe": chefe,
             // Totais do jogo: pontos da semana e Kinah ganho no dia. O app mede a diferenca desde a entrada.
             "pa": arm.abyss_points_at(agora).map(|p| p.0), "paLimite": arm.abyss_points_at(agora).map(|p| p.1), "kinah": arm.kinah_today_at(agora),
         }));
@@ -124,6 +142,10 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             if solto != mouse {
                 mouse = solto;
                 escrever(&json!({"mouse": mouse}));
+            }
+            let r = arm.take_own_feed();
+            if !r.is_empty() {
+                escrever(&json!({"rec": r}));
             }
             let g: Vec<Value> = arm.take_own_hits().iter().filter(|h| !h.incoming && !h.heal).map(|h| {
                 let mut nome = nomes.lookup_skill_name(h.skill);
@@ -173,6 +195,24 @@ mod simulacao {
                 arm.append_damage(p);
                 if n % 12 == 0 { pa += 105; k += 8_400; arm.set_abyss_points(pa, 60_000, t); arm.set_kinah_today(k, t, false); }
                 if n == 6 { arm.note_target(900); }
+                // As suas skills e buffs, com os bytes que o jogo manda.
+                let quadro = |corpo: Vec<u8>| { let mut q = vec![(corpo.len() + 4) as u8]; q.extend(corpo); q };
+                let usos = [13_350_050u32, 13_300_050, 13_130_050, 13_070_000, 13_260_000, 13_310_000];
+                if n % 5 == 0 {
+                    let mut c = vec![0x02, 0x38, 101, 0];
+                    c.extend(usos[(n / 5 % 6) as usize].to_le_bytes());
+                    c.extend([(n % 256) as u8, 0, 101, 0, 0, 0, 0, 0x90, 0x4E, 1, 0]);
+                    arm.note_own_feed(t, &quadro(c));
+                }
+                if n % 16 < 3 {
+                    let mut c = vec![0x2A, 0x38, 101, 1, 0, (n % 100) as u8];
+                    c.extend(130_000_021u32.to_le_bytes());
+                    c.extend(6_000i64.to_le_bytes());
+                    c.extend((t + 3_600_000 + 6_000).to_le_bytes());
+                    c.extend([101, 1]);
+                    c.extend([0u8; 13]);
+                    arm.note_own_feed(t, &quadro(c));
+                }
                 if n == 12 { arm.note_own_combat_power(221_040); } // trocou de equipamento
                 std::thread::sleep(Duration::from_millis(400));
             }

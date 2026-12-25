@@ -4,7 +4,7 @@ const EXE = path.join(__dirname, '..', 'motor', 'kinho-motor.exe');
 const KO = { '검성': 'Gladiador', '수호성': 'Templário', '궁성': 'Arqueiro', '살성': 'Assassino', '마도성': 'Feiticeiro', '치유성': 'Clérigo', '정령성': 'Espiritualista', '호법성': 'Chanter', '권성': 'Lutador' };
 const EN = { gladiator: 'Gladiador', templar: 'Templário', ranger: 'Arqueiro', assassin: 'Assassino', sorcerer: 'Feiticeiro', cleric: 'Clérigo', elementalist: 'Espiritualista', spiritmaster: 'Espiritualista', chanter: 'Chanter', fighter: 'Lutador', brawler: 'Lutador' };
 const classe = c => KO[c] || EN[String(c || '').toLowerCase()] || c || '';
-module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {} }) {
+module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}, aoRec = () => {} }) {
   let p, parado = false, dados = null, visto = 0, erro = '', quedas = 0;
   const cmd = process.env.KH_MOTOR ? JSON.parse(process.env.KH_MOTOR) : [EXE];
   function ligar() {
@@ -16,6 +16,7 @@ module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}
       if (este !== p) return;
       let x; try { x = JSON.parse(l); } catch { return; }
       if ('mouse' in x) { aoMouse(x.mouse); return; }
+      if (x.rec) { visto = Date.now(); aoRec(x.rec); return; }
       if (x.golpes) { visto = Date.now(); aoGolpes(x.golpes); return; }
       dados = x;
       dados.luta.jogadores.forEach(j => { j.classe = classe(j.classe); }); if (dados.alvo) dados.alvo.classe = classe(dados.alvo.classe) || 'Inimigo';

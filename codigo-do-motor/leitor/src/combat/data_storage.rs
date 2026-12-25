@@ -728,6 +728,8 @@ pub struct DataStorage {
     /// Your skills' charges as your casts give them, numbered, for plugins
     /// (`own_charges_since`).
     own_charges: Mutex<OwnCharges>,
+    /// Kinho HUD: your own skill uses, cooldown lists and buffs, in order.
+    own_feed: Mutex<Vec<serde_json::Value>>,
     /// Your quick-slot bar's slots (`capture::quick_slots`), with whose.
     skill_bar: Mutex<Option<(Option<String>, Vec<crate::capture::quick_slots::Slot>)>>,
     /// The character a meter started mid-game takes to be playing, with its
@@ -1254,6 +1256,7 @@ impl DataStorage {
             skill_preset: Mutex::new(None),
             own_events: Mutex::new(OwnEvents::default()),
             own_charges: Mutex::new(OwnCharges::default()),
+            own_feed: Mutex::new(Vec::new()),
             loot: Mutex::new(Default::default()),
             gathering: Mutex::new(Default::default()),
             power: Mutex::new(Default::default()),
@@ -1551,6 +1554,77 @@ impl DataStorage {
         if !on {
             self.own_hits.lock().clear();
         }
+    }
+
+    /// Kinho HUD: keep what `packet` says about your own skills and buffs
+    /// (never anyone else's), for `take_own_feed`. The opcodes as A2 Tools'
+    /// Cooldowns plugin reads them (GPL-3.0).
+    pub fn note_own_feed(&self, at: i64, packet: &[u8]) {
+        use crate::capture::{abnormal, skill_cast, stream_processor::read_varint};
+        use serde_json::json;
+        let len = read_varint(packet, 0);
+        let Some(o) = usize::try_from(len.length).ok().filter(|&n| n > 0) else { return };
+        let Some(op) = packet.get(o..o + 2) else { return };
+        let u32_at = |i: usize| packet.get(i..i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+        let me = || self.local_player_id().and_then(|v| i32::try_from(v).ok());
+        let timed = |a: &abnormal::Applied| match (a.length_ms, a.end_ms) {
+            (Some(length), Some(end)) => Some(json!({"i": a.instance, "a": a.abnormal, "dura": length, "fim": end})),
+            _ => None,
+        };
+        let v = match [op[0], op[1]] {
+            [0x01, 0x38] | [0x1E, 0x38] => {
+                let Some(skill) = u32_at(o + 5) else { return };
+                json!({"t": "uso", "em": at, "s": skill})
+            }
+            [0x02, 0x38] => {
+                let Some((caster, skill, _)) = skill_cast::head(packet) else { return };
+                if me() != Some(caster) {
+                    return;
+                }
+                let c = skill_cast::parse(packet).filter(|c| c.extras & 0x0C != 0);
+                json!({"t": "cast", "em": at, "s": skill, "cargas": c.as_ref().map(|c| c.charge_level.unwrap_or(0)), "volta": c.as_ref().map(|c| c.charge_ms.unwrap_or(0))})
+            }
+            [0x47, 0x38] => {
+                let Some(&n) = packet.get(o + 2) else { return };
+                let (mut i, mut l) = (o + 3, Vec::new());
+                for _ in 0..n {
+                    let Some(g) = u32_at(i) else { return };
+                    let ms = read_varint(packet, i + 4);
+                    if ms.length <= 0 {
+                        return;
+                    }
+                    i += 4 + ms.length as usize;
+                    l.push(json!([g, ms.value]));
+                }
+                json!({"t": "lista", "em": at, "l": l})
+            }
+            abnormal::ADDED | abnormal::CHANGED | abnormal::REMOVED | [0x33, 0x36] => match abnormal::parse(packet) {
+                Some(abnormal::Record::Added(a)) if me() == Some(a.entity) => {
+                    let Some(b) = timed(&a) else { return };
+                    json!({"t": "buff", "em": at, "novo": true, "b": b})
+                }
+                Some(abnormal::Record::Changed(a)) if me() == Some(a.entity) => {
+                    let Some(b) = timed(&a) else { return };
+                    json!({"t": "buff", "em": at, "novo": false, "b": b})
+                }
+                Some(abnormal::Record::Removed { entity, list }) if me() == Some(entity) => {
+                    json!({"t": "tira", "em": at, "l": list.iter().map(|r| r.instance).collect::<Vec<_>>()})
+                }
+                Some(abnormal::Record::Listed { own: true, list, .. }) => {
+                    json!({"t": "todos", "em": at, "l": list.iter().filter_map(timed).collect::<Vec<_>>()})
+                }
+                _ => return,
+            },
+            _ => return,
+        };
+        let mut feed = self.own_feed.lock();
+        if feed.len() < 4000 {
+            feed.push(v);
+        }
+    }
+
+    pub fn take_own_feed(&self) -> Vec<serde_json::Value> {
+        std::mem::take(&mut *self.own_feed.lock())
     }
 
     /// Your hits and your summons' since the last call, oldest first.
@@ -6977,6 +7051,18 @@ mod tests {
         assert_eq!(s.fight_server_id(), 2014, "a value no server has is not taken");
         s.note_self_server(0);
         assert_eq!(s.fight_server_id(), 1014, "a tutorial character's record forgets it");
+    }
+
+    #[test]
+    fn the_own_feed_reads_cooldown_lists() {
+        let s = DataStorage::new();
+        let mut p = vec![0x12, 0x47, 0x38, 2];
+        p.extend(13_070_000u32.to_le_bytes());
+        p.extend([0xD0, 0x0F]);
+        p.extend(13_260_000u32.to_le_bytes());
+        p.push(0);
+        s.note_own_feed(5, &p);
+        assert_eq!(s.take_own_feed(), vec![serde_json::json!({"t": "lista", "em": 5, "l": [[13_070_000, 2000], [13_260_000, 0]]})]);
     }
 
     #[test]

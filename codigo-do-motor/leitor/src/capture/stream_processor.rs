@@ -299,6 +299,8 @@ impl StreamProcessor {
                 self.data_storage.keep_cast(at, cast);
             }
         }
+        // Kinho HUD: your own skills and buffs.
+        self.data_storage.note_own_feed(self.override_timestamp.unwrap_or_else(crate::clock::now_ms), packet);
         // Plugin decoders (`crate::plugins`); nothing when none is loaded.
         crate::capture::frame_tap::frame(packet);
 

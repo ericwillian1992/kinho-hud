@@ -12,3 +12,4 @@ header{cursor:move;touch-action:none}.perto main{border-color:var(--ouro)}.perto
 .livre .num:not(.ex){position:absolute;bottom:0;text-shadow:0 0 3px #000,0 1px 2px #000,0 0 6px #000;animation:sobe 1.5s cubic-bezier(.2,.7,.4,1) forwards}.livre .num.crit{font-size:31px}.livre .num.perdeu{color:#c3ccd8;font-size:20px}
 @keyframes sobe{0%{transform:translateY(0) scale(1.35);opacity:0}8%{opacity:1}16%{transform:translateY(-22px) scale(1)}70%{opacity:1}100%{transform:translateY(-190px);opacity:0}}
 @media(prefers-reduced-motion:reduce){.livre .num:not(.ex){animation-timing-function:steps(2)}}
+.icones section{inset:34px 9px 9px;padding:0}.icones.perto main{background:rgb(13 17 23/.6)}.inteiro header{display:none}.inteiro section{inset:7px}.inteiro main{cursor:move;touch-action:none}.inteiro .barra{display:block}.inteiro .sk .ic{width:52px;height:52px}
