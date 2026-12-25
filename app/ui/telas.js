@@ -18,10 +18,11 @@ const TELAS = {
       (e.ultimo ? `<div class="ult">Último: <b style="color:${RARO[e.ultimo.cor]}">${esc(e.ultimo.nome)}</b> ×${fmt.format(e.ultimo.n)}</div>` : '') + fila('DOURADOS', '#f0a93a', e.dourados) + fila('REFINO', '#b39bff', e.refino) + (e.outros?.length ? fila('ITENS', '#a9b4c0', e.outros) : '') +
       `<div class="fl"><span style="color:var(--ciano)">PONTOS</span><div class="pt">${pa.configurado ? `Abismo <b class="g">+${fmt.format(pa.ganho)}</b>${pa.hora ? `<small>${curto(pa.hora)}/h</small>` : ''}` : '<small>esperando o jogo informar</small>'}</div></div>` };
   },
-  inimigos: e => {
-    const dif = p => { const d = p - e.eu; return `<span class="${d > 0 ? 'v' : 'g'}">${d > 0 ? '+' : '−'}${curto(Math.abs(d))}</span>`; };
-    return { info: 'você ' + curto(e.eu), html: (!e.configurado ? marcar(esc(e.motor?.texto || 'Ligando')) : e.alvo ? `<div class="alvo"><b class="o">${curto(e.alvo.power)}</b><span>${e.alvo.nome ? esc(e.alvo.nome) + ', ' : ''}${esc(e.alvo.classe)}<br><span class="f">GS ${e.alvo.gs ? fmt.format(e.alvo.gs) : '–'}</span></span><span class="d">${e.alvo.power ? dif(e.alvo.power) : ''}</span></div>` : marcar('Nenhum inimigo selecionado')) +
-      e.lista.map(x => `<div class="l"><span>${esc(x.nome || x.classe)}${x.nome ? ` <span class="f">${esc(x.classe)}</span>` : ''}</span><span class="f">${x.gs ? 'GS ' + fmt.format(x.gs) : ''}</span><span class="n">${curto(x.power)}</span></div>`).join('') };
+  // Uma linha so: classe, PC e GS. A lista de quem passou fica no painel do app.
+  inimigos: (e, app) => {
+    const linha = (x, k) => { const c = CLASSE[x.classe] || ['', '#e8edf3']; return `<div class="mira ${k || ''}" style="--c:${c[1]}">${c[0] ? `<img src="classes/${c[0]}.png" alt="">` : ''}<b class="cl">${esc(x.classe || 'Inimigo')}</b><span><small>PC</small> <b>${x.power ? (x.power / 1000).toFixed(1) + 'K' : '–'}</b></span>${x.gs ? `<span><small>GS</small> <b>${fmt.format(x.gs)}</b></span>` : ''}</div>`; };
+    if (!app) return { html: e.alvo ? linha(e.alvo) : linha({ classe: 'Sem alvo' }, 'ausente') };
+    return { html: (e.alvo ? linha(e.alvo) : marcar(e.configurado ? 'Nenhum inimigo selecionado' : esc(e.motor?.texto || 'Ligando'))) + (e.lista.length ? '<p class="f">Últimos</p>' : '') + e.lista.map(x => `<div class="l"><span>${esc(x.nome || x.classe)}${x.nome ? ` <span class="f">${esc(x.classe)}</span>` : ''}</span><span class="f">${x.gs ? 'GS ' + fmt.format(x.gs) : ''}</span><span class="n">${curto(x.power)}</span></div>`).join('') };
   },
   dps: e => {
     if (!e.lista.length) return { info: '', html: marcar(e.motor?.ok ? 'Esperando a luta' : esc(e.motor?.texto || 'Ligando')) };

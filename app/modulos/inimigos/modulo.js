@@ -18,19 +18,19 @@ const maisLido = v => { const c = {}; let m = null; for (const x of v) if (x != 
 // "Kale[LUM]" as vezes e lido "KalelLUM]": o colchete volta para o lugar.
 const limparNome = t => { const m = String(t).match(/([\p{L}\d]{2,}?)\s?[\[lI|(]([A-Z]{3})[\])]/u) || String(t).match(/([\p{L}\d]{3,})()/u); return m ? m[1] + (m[2] ? `[${m[2]}]` : '') : ''; };
 module.exports = {
-  id: 'inimigos', nome: 'Inimigos', descricao: 'Power e GS do alvo, comparados com o seu, e a lista de quem você enfrentou.',
-  usaMotor: true, tamanho: [330, 230],
+  id: 'inimigos', nome: 'Inimigos', descricao: 'Classe, Power e GS do inimigo que você selecionou, em uma linha.',
+  usaMotor: true, livre: true, inteiro: true, tamanho: [310, 42],
   regioes: [
     { id: 'alvo', nome: 'Classe, Power e GS do alvo', tipo: 'texto', dica: 'A linha "Gladiador PC 241.5K GS 3.293" que aparece ao selecionar alguém.' },
     { id: 'nome', nome: 'Nome do alvo (opcional)', tipo: 'texto', dica: 'O nome acima da barra de vida, no topo.' },
   ],
   opcoes: [
     { id: 'meupower', nome: 'Meu Power', tipo: 'numero', padrao: 219500, dica: 'Atualiza sozinho quando o seu Power muda ou quando você troca de mapa.' },
-    { id: 'linhas', nome: 'Últimos inimigos na lista', tipo: 'numero', padrao: 4 },
   ],
   acoes: [{ id: 'limpar', nome: 'Limpar lista' }],
   criar(ctx) {
-    let lista = [], alvo = null, visto = 0, cand = '', nome = '', gss = [], meu = null, direto = false, ultimo = '';
+    let lista = [], alvo = null, visto = 0, cand = '', nome = '', gss = [], meu = null, direto = false, ultimo = '', tela = '';
+    const mostra = () => { const t = JSON.stringify(alvo && [alvo.classe, alvo.power, alvo.gs]); if (t !== tela) { tela = t; ctx.mudou?.(); } }; // aparece e some na hora
     const guardar = r => {
       const i = lista.findIndex(x => r.nome && x.nome ? x.nome === r.nome : x.power === r.power && (x.classe === r.classe || x.classe === 'Inimigo' || r.classe === 'Inimigo'));
       if (i >= 0 && r.classe === 'Inimigo') r.classe = lista[i].classe;
@@ -42,7 +42,7 @@ module.exports = {
         if (d.eu.power) meu = d.eu.power;
         direto = d.conectado || !!d.alvo; if (!direto) return;
         const a = d.alvo && d.alvo.lado !== 'ally' ? d.alvo : null;
-        alvo = a; if (!a) { ultimo = ''; return; }
+        alvo = a; mostra(); if (!a) { ultimo = ''; return; }
         const ch = [a.nome, a.power, a.gs].join(); if (ch !== ultimo && a.power) { ultimo = ch; guardar({ nome: a.nome || '', classe: a.classe, power: a.power, gs: a.gs }); }
       },
       aoLer(id, txt) {
@@ -57,7 +57,7 @@ module.exports = {
       acao(a) { if (a === 'limpar') { lista = []; alvo = null; } },
       estado() {
         const o = ctx.opcoes(), eu = meu || +o.meupower;
-        return { eu, alvo: direto || Date.now() - visto < 6000 ? alvo : null, lista: lista.slice(0, +o.linhas), configurado: direto || ctx.temRegiao('alvo'), motor: ctx.motor() };
+        return { eu, alvo: direto || Date.now() - visto < 6000 ? alvo : null, lista: lista.slice(0, 12), configurado: direto || ctx.temRegiao('alvo'), motor: ctx.motor() };
       },
     };
   },

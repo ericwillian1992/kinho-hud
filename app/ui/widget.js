@@ -1,6 +1,6 @@
-const idJ = new URLSearchParams(location.search).get('id'), [id, solta] = idJ.split(':'), inteiro = !!solta, $ = i => document.getElementById(i);
+const idJ = new URLSearchParams(location.search).get('id'), [id, solta] = idJ.split(':'), inteiro = !!solta || id === 'inimigos', $ = i => document.getElementById(i);
 const zoom = z => { document.documentElement.style.zoom = z; };
-let Sk = null;
+let Sk = null; if (id === 'inimigos') document.body.classList.add('livre', 'inteiro');
 hud.info().then(async i => { if (id === 'skills') { const c = await hud.catalogo('skills'); $('c').className = 'barra'; Sk = new Skills($('c'), c.icones, solta); document.body.classList.add('livre', 'icones'); if (inteiro) document.body.classList.add('inteiro'); setInterval(() => Sk.passo(), 100); }
   $('t').textContent = i.mods.find(m => m.id === id).nome; pintar(i.pacote); });
 // Muda so o que mudou, para o painel nao piscar com cinco atualizacoes por segundo.

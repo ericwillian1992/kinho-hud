@@ -66,7 +66,7 @@ function vivo() {
   const p = I.pacote; $('erro').hidden = !p.estadoCaptura; $('erro').textContent = p.estadoCaptura; const m = p.mods.find(x => x.id === sel); if (!m) return;
   if ($('motor') && p.motor) { $('motorT').textContent = p.motor.texto; $('motor').classList.toggle('ok', p.motor.ok); $('motorB').hidden = !p.motor.npcap; }
   if (sel === 'skills' && I.cfg.mod.skills.ligado && m.estado.itens) { if (!IC) return; if (!PS) { $('pv').replaceChildren(); $('pv').className = 'barra'; PS = new Skills($('pv'), IC); PS.fantasma = true; } PS.estado({ ...m.estado, itens: m.estado.itens.map(x => ({ ...x, onde: 'barra' })) }); return; }
-  if (I.cfg.mod[sel].ligado && Object.keys(m.estado).length && !m.estado.erro) { const r = TELAS[sel]?.(m.estado); if (r) { $('pv').innerHTML = r.html; $('pi').textContent = r.info || ''; } } else $('pv').innerHTML = marcar(m.estado.erro ? esc(m.estado.erro) : 'Desligado');
+  if (I.cfg.mod[sel].ligado && Object.keys(m.estado).length && !m.estado.erro) { const r = TELAS[sel]?.(m.estado, true); if (r) { $('pv').innerHTML = r.html; $('pi').textContent = r.info || ''; } } else $('pv').innerHTML = marcar(m.estado.erro ? esc(m.estado.erro) : 'Desligado');
   for (const e of document.querySelectorAll('.lido')) { const t = p.lido[sel + '.' + e.id.slice(5)]; e.textContent = t === undefined ? 'Área marcada, esperando a primeira leitura' : t ? 'Lendo: ' + t : 'Nada visível nessa área agora'; }
 }
 // ao voltar da marcacao, atualiza o que foi salvo

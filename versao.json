@@ -1,10 +1,8 @@
 {
- "versao": "0.7.1",
+ "versao": "0.7.2",
  "novidades": [
-  "Imagem de verdade dos itens no painel do Abismo",
-  "Nome e quantidade do último item que caiu",
-  "Linha nova com os itens que não são dourados",
-  "Correção da contagem da primeira pedra que cai"
+  "Inimigos em uma linha só: classe, PC e GS",
+  "Aparece ao selecionar o inimigo e some quando você solta o alvo"
  ],
  "arquivos": {
   "LEIA-ME.txt": "202d7dc042372b43efceba901b81d0b65c0ecdf108f548141210cf12b1be53eb",
@@ -24,7 +22,7 @@
   "modulos/dps/modulo.js": "0983312cdf5273f96a89ae998d6251a163f45a4df5b5f0c8898442fb5f0f0bf1",
   "modulos/eventos/modulo.js": "8caa838ce643b0f6c9ddbc3b0d300a1cb2accc12d453ab210ea88ba154354ede",
   "modulos/golpes/modulo.js": "d5927d3e35710411d0bc86febf1b9b6e0850d14c1f4de4399c6528de4fb33615",
-  "modulos/inimigos/modulo.js": "5a5456cdf58ef119078c4291860290b0f5ed7d56aa8313e8bb2121df5cbec1e7",
+  "modulos/inimigos/modulo.js": "6d5638e3fea535e6bc3ad8b452a4e57e6185bc22180923ca90c2e5fd3515a5ab",
   "modulos/skills/modulo.js": "3ac720487718d191e4259f961da8ae8d06b082c6cecf51aa90c714343a72b2d2",
   "modulos/skills/recargas.js": "8061d35044c31076b583bbce77843216ea7927e411325da105bede710962efc2",
   "motor/dados/abnormals.json": "85db3d9d04eb3787cee44a80740f65b22c367e5a16a051a8f09de44b526625c6",
@@ -33,7 +31,7 @@
   "motor/dados/i18n/skills/en.json": "57d244905cb5556ce09960725ad66e09c42dcdf24d59b463ffbafb2a92a53aa7",
   "motor/dados/i18n/skills/pt.json": "cb528486e9fee4e01f2b95b92ad4fbf5009872988fcd8c18c2b4e6c45edace7e",
   "motor/kinho-motor.exe": "81fd2e4504f65b69fb2b2019b8354e18d14b1494884f7c2af4a29c11922b1769",
-  "package.json": "83c41b65f757505a1f2232b1092331b90f339c8b477b5f11e117a5598c33a7f6",
+  "package.json": "195649b547a23870239799d932571632e2f1c8dffb43fe686b85783470db128e",
   "preload.js": "33417cc361422782fb6c68da1a841b0ef382746fc1628ab0df7f16616c8e2b49",
   "publicar.py": "b83c493213a2aee169df435b0f53b82bde0437d008b2c0b0aba8556d692158b3",
   "teste.js": "188dd8e03cf8d88f62d04925049399554fdcf9d01d44f96db834f9063518c1f2",
@@ -54,17 +52,17 @@
   "ui/classes/gladiador.png": "bd4156bf55362459102c4d32fa14bd4e704d5d08d5fcdef0d9d7dadbbf56b2c0",
   "ui/classes/lutador.png": "b672949e0fbd251eadf42d69aa358449df1648e22d1bde0ef21e0815d0aa04b0",
   "ui/classes/templario.png": "0c905cfe634540aeab34d41f14c3135af9a3e273810686c82ce3a56047b4d57a",
-  "ui/comum.css": "da0bb1c12e4974d43a3243288ea244f40253c8d004ecf4186b568eafd416fb2c",
+  "ui/comum.css": "1d88ee08312ca267159502eb5e1eaf0a018fdad7f21fdd3ab4e765853f844816",
   "ui/icone.ico": "a7a44b2add961f93f6701ebf09d1a1fa72db6af1a705a1ff9c963449be048c91",
   "ui/icone.png": "35a347f43533a0baeddb70205ab39123383ca64eb8ca652d729e00223fc2f3c8",
   "ui/painel.css": "94e0076f753cda2c15e18fd1d00c1ef41d4bfa3cd7f18f60c9462fd57fe8be72",
   "ui/painel.html": "0eca9cfe48a2ff1f8524a6edde5af2cb02690f3cccbc21eb75c51358522f196b",
-  "ui/painel.js": "511dd504698bef74dc5142050cbff766800201b69a3aec09fec616710bfc31b1",
+  "ui/painel.js": "b902df2300c14850f1fed695cd803b273813fadb3d29c7bc7e252c55abf76540",
   "ui/preparo.js": "0a89b281dcbf0fe84b7f56c428fadd7a825d243abe0d5776ca69846fdf948eef",
   "ui/skills.js": "37d8439c2e70196851d6d27c3ee02bcbb3aa7eb8cbf52f3305fed99a59e227c1",
-  "ui/telas.js": "85d2fec35c4eca19fd975a15ccee0b56903b67f09a016eb5c473b7787fa6df7f",
+  "ui/telas.js": "1ae52d3a2a466a6cc054fdbe102a4263b0f2214bf58a2ff8e5236a7c51127142",
   "ui/widget.css": "1a422fa9f301941bbe0d0d3b8e68e58ab4356eb27724854bdceacf37cfaf337e",
   "ui/widget.html": "c1a9405cb3aaa3747506f1648181f09267de31eb6814871acdaf4251ba3ed972",
-  "ui/widget.js": "3c61cacc6593fdb02a0ee1c7a2d7805a321480206f8efdf9793c2bbc70ab06d3"
+  "ui/widget.js": "eeb1954ae40a4ad78db668215ea0fd016f3f0d4b92ab2988cce9f0a59a099652"
  }
 }
