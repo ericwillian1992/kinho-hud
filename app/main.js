@@ -18,7 +18,7 @@ let cfg, salvarT;
 const salvar = () => { clearTimeout(salvarT); salvarT = setTimeout(gravar, 400); };
 const gravar = () => { if (!cfg) return; clearTimeout(salvarT); fs.writeFileSync(ARQ(), JSON.stringify(cfg, null, 2)); };
 function carregar() {
-  cfg = { fixo: false, visivel: true, opacidade: 88, escala: 100, ocultarGravacao: false, tela: null, intervalo: 1, mod: {}, ...json(ARQ(), {}) }; delete cfg.travado;
+  cfg = { fixo: false, visivel: true, menuJogo: true, opacidade: 88, escala: 100, ocultarGravacao: false, tela: null, intervalo: 1, mod: {}, ...json(ARQ(), {}) }; delete cfg.travado;
   MODS.forEach((m, i) => {
     const c = cfg.mod[m.id] = { ligado: true, rel: null, tam: 100, regioes: {}, opcoes: {}, ...cfg.mod[m.id] };
     for (const o of m.opcoes || []) if (c.opcoes[o.id] === undefined) c.opcoes[o.id] = o.padrao;
@@ -28,7 +28,10 @@ function carregar() {
 // Um modulo tem o proprio painel e pode ter outros (cada skill solta e um).
 const conf = id => cfg.mod[id] ||= { ligado: true, rel: null, tam: 100, regioes: {}, opcoes: {} };
 const extras = m => m.janelas && cfg.mod[m.id].ligado ? m.janelas(cfg.mod[m.id].opcoes).map(x => (conf(x.id), { ...x, pai: m.id })) : [];
-const paineis = () => MODS.flatMap(m => [m, ...extras(m)]);
+// O botao do Kinho HUD dentro do jogo: fechado e so o simbolo, aberto lista os paineis para ligar e desligar.
+let menuAberto = false, menuFora = 0, menuLado = {}; const BOTAO = 44;
+const MENU = { id: 'menu', pai: 'menu', nome: 'Menu', livre: true, menu: true, tamanho: () => menuAberto ? [200, BOTAO + MODS.length * 30 + 82] : [BOTAO, BOTAO], inicio: g => [g.x + g.width - BOTAO - 12, g.y + g.height * .33] };
+const paineis = () => [...MODS.flatMap(m => [m, ...extras(m)]), ...(cfg.menuJogo ? (conf('menu'), [MENU]) : [])];
 const aberto = m => !!m.pai || (cfg.mod[m.id].ligado && !m.vazio?.(cfg.mod[m.id].opcoes));
 const medida = m => typeof m.tamanho === 'function' ? m.tamanho(cfg.mod[m.id].opcoes) : m.tamanho;
 let painel, captura, calib, tray, motor, atu; const jan = {}, vivos = {}, ultimo = {};
@@ -39,15 +42,15 @@ const icone = () => nativeImage.createFromPath(path.join(__dirname, 'ui', 'icone
 // ---------- lugar dos paineis: sempre medido a partir da janela do jogo
 let jogo = null, minimizado = false; const alturas = {}; // alturas em 100%, sem o tamanho escolhido
 const area = () => jogo || tela().workArea;
-const mostrando = () => cfg.visivel && !minimizado;
+const mostrando = id => (cfg.visivel || id === 'menu') && !minimizado;
 const esc = m => cfg.escala / 100 * cfg.mod[m.id].tam / 100;
 const largura = m => Math.round(medida(m)[0] * esc(m)), altura = m => Math.ceil((alturas[m.id] || medida(m)[1]) * esc(m));
 const TAM = [50, 250], entre = (v, a, b) => Math.min(b, Math.max(a, v));
-const guardarLugar = (m, b) => { const g = area(); cfg.mod[m.id].rel = [(b.x - g.x) / Math.max(1, g.width - b.width), (b.y - g.y) / Math.max(1, g.height - b.height)]; };
+const guardarLugar = (m, b) => { if (m.menu) { const t = BOTAO * esc(m); b = { x: menuLado.dir ? b.x + b.width - t : b.x, y: menuLado.cima ? b.y + b.height - t : b.y, width: t, height: t }; } const g = area(); cfg.mod[m.id].rel = [(b.x - g.x) / Math.max(1, g.width - b.width), (b.y - g.y) / Math.max(1, g.height - b.height)]; };
 function lugares() {
   const g = area(), L = {}, postos = [], P = paineis();
   for (const m of P) { // os que voce ja colocou no lugar
-    const w = largura(m), h = altura(m), c = cfg.mod[m.id]; if (!c.rel) continue;
+    const c = cfg.mod[m.id]; if (!c.rel || m.menu) continue; const w = largura(m), h = altura(m);
     let x = g.x + c.rel[0] * Math.max(1, g.width - w), y = g.y + c.rel[1] * Math.max(1, g.height - h);
     const d = screen.getDisplayNearestPoint({ x: Math.round(x + w / 2), y: Math.round(y + 12) }).bounds;
     if (x + w / 2 < d.x || x + w / 2 > d.x + d.width || y < d.y - 4 || y > d.y + d.height - 24) { x = entre(x, g.x, Math.max(g.x, g.x + g.width - w)); y = entre(y, g.y, Math.max(g.y, g.y + g.height - h)); }
@@ -57,6 +60,12 @@ function lugares() {
   let dir = false, y = g.y + g.height * .13;
   for (const m of P) {
     if (L[m.id]) continue; const w = largura(m), h = altura(m);
+    if (m.menu) { // o botao guarda o proprio lugar; aberto, a lista so se ajusta para caber na tela
+      const c = cfg.mod.menu, b = BOTAO * esc(m), [x, y] = c.rel ? [g.x + c.rel[0] * (g.width - b), g.y + c.rel[1] * (g.height - b)] : m.inicio(g);
+      // O botao nao sai do lugar: sem espaco, a lista abre para a esquerda ou para cima.
+      const dir = x + w > g.x + g.width && x + b - w >= g.x, cima = y + h > g.y + g.height && y + b - h >= g.y; menuLado = { dir: menuAberto && dir, cima: menuAberto && cima };
+      L.menu = [dir ? x + b - w : x, cima ? y + b - h : y]; continue;
+    }
     if (m.inicio) { L[m.id] = m.inicio(g, w, h); continue; }
     if (m.livre) { L[m.id] = [g.x + g.width * .56, g.y + g.height * .24]; continue; }
     if (!cfg.mod[m.id].ligado) { L[m.id] = [g.x, g.y]; continue; }
@@ -72,7 +81,7 @@ function arrumar() {
   for (const m of paineis()) { const j = jan[m.id]; if (!j || j.isDestroyed() || pega?.m.id === m.id) continue; const [x, y] = L[m.id].map(Math.round), b = j.getBounds(), w = largura(m), h = altura(m); if (b.x !== x || b.y !== y || b.width !== w || b.height !== h) j.setBounds({ x, y, width: w, height: h }); }
 }
 function verJanela(d) {
-  if (minimizado !== !!d.minimizado) { minimizado = !!d.minimizado; for (const j of Object.values(jan)) mostrando() ? j.showInactive() : j.hide(); }
+  if (minimizado !== !!d.minimizado) { minimizado = !!d.minimizado; for (const [i, j] of Object.entries(jan)) mostrando(i) ? j.showInactive() : j.hide(); }
   if (!d.janela) { if (!d.jogo && jogo) { jogo = null; arrumar(); } return; }
   const [x, y, width, height] = d.janela, r = { x, y, width, height }, n = process.platform === 'win32' ? screen.screenToDipRect(null, r) : r;
   if (!jogo || ['x', 'y', 'width', 'height'].some(k => jogo[k] !== n[k])) { jogo = n; arrumar(); }
@@ -93,16 +102,26 @@ function livreParaPegar(p) { // jogando com a camera presa, o ponteiro some e fi
   return !centro && Date.now() - mexeuEm < 1200;
 }
 function olharMouse() {
-  if (pega) return; const p = screen.getCursorScreenPoint(), pode = !cfg.fixo && !calib && livreParaPegar(p); let achou = false;
+  if (pega) return; const p = screen.getCursorScreenPoint(), solto = !calib && livreParaPegar(p); let achou = false;
   for (const m of paineis().reverse()) {
-    const j = jan[m.id]; if (!j || j.isDestroyed()) continue; let zona = '', perto = pode && destaque[m.id] > Date.now();
+    const j = jan[m.id]; if (!j || j.isDestroyed()) continue; const pode = solto && (!cfg.fixo || m.menu); let zona = '', perto = pode && destaque[m.id] > Date.now();
     if (pode && !achou && j.isVisible()) {
       const b = j.getBounds(), x = p.x - b.x, y = p.y - b.y, e = esc(m), canto = Math.max(18, 24 * e);
-      if (x >= 0 && y >= 0 && x < b.width && y < b.height) { achou = perto = true; zona = x > b.width - canto && y > b.height - canto ? 'canto' : m.inteiro || y < Math.max(20, 32 * e) ? 'barra' : ''; }
+      if (x >= 0 && y >= 0 && x < b.width && y < b.height) { achou = perto = true; zona = m.menu ? 'barra' : x > b.width - Math.max(18, 24 * e) && y < Math.max(18, 24 * e) ? 'fechar' : x > b.width - canto && y > b.height - canto ? 'canto' : m.inteiro || y < Math.max(20, 32 * e) ? 'barra' : ''; }
     }
     dizer(m, { perto, zona, zoom: esc(m) });
+    if (m.menu && menuAberto) { if (perto) menuFora = Date.now(); else if (Date.now() - menuFora > 4000) abrirMenu(false); }
   }
 }
+function abrirMenu(v) { menuAberto = v; menuFora = Date.now(); arrumar(); mandar(); }
+ipcMain.on('menu', () => abrirMenu(!menuAberto));
+ipcMain.on('abrir-app', () => { abrirMenu(false); abrirPainel(); });
+// O X de cada painel. Numa skill solta ou na barra, fecha so aquela; ligar Skills de novo traz todas de volta.
+ipcMain.on('fechar', ev => {
+  const m = paineis().find(x => jan[x.id]?.webContents === ev.sender); if (!m || m.menu) return; const d = MODS.find(x => x.id === (m.pai || m.id));
+  if (d.fechar) d.fechar(cfg.mod[d.id].opcoes, m.id); else cfg.mod[d.id].ligado = false;
+  salvar(); acertar(); mandar();
+});
 ipcMain.on('pega', (ev, tipo) => {
   const m = paineis().find(x => jan[x.id]?.webContents === ev.sender); if (!m || cfg.fixo || pega) return;
   for (const o of paineis()) if (jan[o.id] && !cfg.mod[o.id].rel) guardarLugar(o, jan[o.id].getBounds()); // os outros ficam onde estao
@@ -128,9 +147,9 @@ function abrirWidget(m) {
   const pos = lugares()[m.id];
   const j = jan[m.id] = new BrowserWindow({ x: Math.round(pos[0]), y: Math.round(pos[1]), width: largura(m), height: altura(m), frame: false, transparent: true, resizable: false, skipTaskbar: true, focusable: false, show: false, hasShadow: false, maximizable: false, fullscreenable: false, webPreferences: pre });
   j.setAlwaysOnTop(true, 'screen-saver'); j.setIgnoreMouseEvents(true); j.setContentProtection(cfg.ocultarGravacao);
-  j.loadFile('ui/widget.html', { query: { id: m.id } });
+  j.loadFile(m.menu ? 'ui/menu.html' : 'ui/widget.html', { query: { id: m.id } });
   j.webContents.on('did-finish-load', () => { delete quadro[m.id]; });
-  j.once('ready-to-show', () => { if (mostrando()) j.showInactive(); });
+  j.once('ready-to-show', () => { if (mostrando(m.id)) j.showInactive(); });
   j.on('closed', () => { if (jan[m.id] === j) delete jan[m.id]; });
 }
 function fecharWidget(id) { if (jan[id]) { const j = jan[id]; delete jan[id]; j.destroy(); } }
@@ -142,7 +161,7 @@ function acertar(marcar) {
   arrumar();
 }
 function aplicar() {
-  for (const j of Object.values(jan)) { j.setContentProtection(cfg.ocultarGravacao); mostrando() ? j.showInactive() : j.hide(); }
+  for (const [i, j] of Object.entries(jan)) { j.setContentProtection(cfg.ocultarGravacao); mostrando(i) ? j.showInactive() : j.hide(); }
   arrumar(); mandar();
 }
 
@@ -201,7 +220,7 @@ ipcMain.on('regiao', (_, r) => { const [m, g] = calibrar.alvo; if (r) { cfg.mod[
 // ---------- estado e comandos
 function pacote() {
   const mods = MODS.map(m => { let e = {}; try { e = cfg.mod[m.id].ligado ? vivos[m.id].estado() : {}; } catch (x) { e = { erro: x.message }; } return { id: m.id, estado: e }; });
-  return { meuPower: cfg.mod.inimigos?.opcoes.meupower, fixo: cfg.fixo, zoom: Object.fromEntries(paineis().map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
+  return { meuPower: cfg.mod.inimigos?.opcoes.meupower, fixo: cfg.fixo, menuAberto, menuLado, ligado: Object.fromEntries(MODS.map(m => [m.id, cfg.mod[m.id].ligado])), naTela: MODS.map(m => ({ id: m.id, nome: m.nome, on: cfg.mod[m.id].ligado && (aberto(m) || extras(m).length > 0) })), zoom: Object.fromEntries(paineis().map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
 }
 function mandar() { const p = pacote(); for (const j of [painel, ...Object.values(jan)]) if (j && !j.isDestroyed()) j.webContents.send('estado', p); }
 ipcMain.handle('info', () => ({
@@ -210,8 +229,8 @@ ipcMain.handle('info', () => ({
 }));
 ipcMain.on('opcao', (_, m, o, v) => { cfg.mod[m].opcoes[o] = v; salvar(); if (MODS.find(x => x.id === m).opcoes.find(x => x.id === o)?.reiniciaMotor) motor.reiniciar(); if (MODS.find(x => x.id === m).janelas) acertar(true); mandar(); });
 ipcMain.on('npcap', () => shell.openExternal('https://npcap.com/#download'));
-ipcMain.on('ligar', (_, id, v) => { cfg.mod[id].ligado = v; salvar(); acertar(true); mandar(); });
-ipcMain.on('geral', (_, k, v) => { cfg[k] = v; salvar(); if (k === 'tela' && captura) abrirCaptura(); if (k === 'intervalo') ritmo(); aplicar(); });
+ipcMain.on('ligar', (_, id, v) => { cfg.mod[id].ligado = v; const m = MODS.find(x => x.id === id); if (v) m.reabrir?.(cfg.mod[id].opcoes); salvar(); acertar(true); mandar(); });
+ipcMain.on('geral', (_, k, v) => { cfg[k] = v; salvar(); if (k === 'tela' && captura) abrirCaptura(); if (k === 'intervalo') ritmo(); if (k === 'menuJogo') acertar(); aplicar(); });
 ipcMain.on('acao', (_, m, a) => { vivos[m]?.acao?.(a); mandar(); });
 ipcMain.on('calibrar', (_, m, r) => calibrar(m, r));
 ipcMain.on('apagar-regiao', (_, m, r) => { delete cfg.mod[m].regioes[r]; delete ultimo[m + '.' + r]; salvar(); mandar(); });

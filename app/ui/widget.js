@@ -50,3 +50,4 @@ if (id === 'golpes') {
     }, i * 90));
   });
 }
+$('x').onclick = () => hud.enviar('fechar');

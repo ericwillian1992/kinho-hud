@@ -16,6 +16,10 @@ Ctrl+Shift+H   mostrar ou esconder tudo
 Ctrl+Shift+L   fixar ou soltar os paineis
 Ctrl+Shift+F9  comecar ou parar a contagem do Abismo
 
+LIGAR E DESLIGAR DENTRO DO JOGO
+O X no canto de cima de cada painel desliga aquele painel. O botao do Kinho HUD, na borda direita da tela, abre a lista para ligar de volta.
+Segure e arraste o botao para mudar de lugar. Para tirar o botao: Ajustes gerais.
+
 MOVER E MUDAR O TAMANHO
 Passe o mouse no painel: arraste pelo nome e puxe o canto amarelo de baixo para aumentar ou diminuir. Cada um e separado.
 O resto do painel deixa o clique passar para o jogo.

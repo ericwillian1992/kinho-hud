@@ -6,15 +6,17 @@ function item(k) {
   if (k[0] === 's') { const s = S.get(n); return s && { k, tipo: 'skill', nome: s.nome, icone: s.icone, classe: s.cls }; }
   for (const [cls, c] of Object.entries(D.classes)) { const b = c.buffs.find(x => x.ids[0] === n); if (b) return { k, tipo: 'buff', nome: b.nome, icone: b.icone, classe: cls, max: b.max }; }
 }
-const daClasse = o => (o.itens || []).map(x => { const i = item(x.k); return i && i.classe === String(o.classe) ? { ...i, onde: x.onde } : null; }).filter(Boolean);
+const daClasse = o => (o.itens || []).map(x => { const i = item(x.k); return i && i.classe === String(o.classe) ? { ...i, onde: x.onde, fora: x.fora } : null; }).filter(Boolean);
 const naBarra = o => daClasse(o).filter(x => x.onde === 'barra');
 module.exports = {
   id: 'skills', nome: 'Skills', descricao: 'Recarga das suas skills e tempo dos seus buffs, onde você quiser na tela.', usaMotor: true, livre: true, regioes: [],
   tamanho: o => { const n = Math.max(1, naBarra(o).length), c = Math.min(n, Math.max(1, +o.colunas || 1)); return [Math.max(120, c * 50 + 18), 34 + Math.ceil(n / c) * 50 + 14]; },
-  vazio: o => !naBarra(o).length,
+  vazio: o => !!o.barraFora || !naBarra(o).length,
+  fechar: (o, id) => { if (id === 'skills') o.barraFora = true; else { const x = o.itens.find(i => 'skills:' + i.k === id); if (x) x.fora = true; } },
+  reabrir: o => { o.barraFora = false; for (const x of o.itens || []) delete x.fora; },
   inicio: (g, w) => [g.x + g.width * .5 - w / 2, g.y + g.height * .7],
   // Cada item "sozinho" ganha a propria janelinha.
-  janelas: o => daClasse(o).filter(x => x.onde === 'solta').slice(0, 12).map((x, i) => ({ id: 'skills:' + x.k, nome: x.nome, livre: true, inteiro: true, tamanho: x.tipo === 'buff' ? [250, 70] : [66, 66], inicio: g => [g.x + g.width * .36 + (x.tipo === 'buff' ? i % 3 * 260 : i * 72), g.y + g.height * (x.tipo === 'buff' ? .56 : .63)] })),
+  janelas: o => daClasse(o).filter(x => x.onde === 'solta' && !x.fora).slice(0, 12).map((x, i) => ({ id: 'skills:' + x.k, nome: x.nome, livre: true, inteiro: true, tamanho: x.tipo === 'buff' ? [250, 70] : [66, 66], inicio: g => [g.x + g.width * .36 + (x.tipo === 'buff' ? i % 3 * 260 : i * 72), g.y + g.height * (x.tipo === 'buff' ? .56 : .63)] })),
   opcoes: [
     { id: 'classe', nome: 'Sua classe', tipo: 'escolha', valores: Object.entries(NOMES), padrao: '13', dica: 'Muda sozinha quando você troca de personagem e bate em alguma coisa.' },
     { id: 'quando', nome: 'Mostrar a skill', tipo: 'escolha', valores: [['sempre', 'Sempre, apagada na recarga'], ['recarga', 'Só durante a recarga'], ['pronta', 'Só quando está pronta']], padrao: 'sempre' },

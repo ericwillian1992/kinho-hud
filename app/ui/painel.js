@@ -3,7 +3,8 @@ const el = (t, p = {}, ...f) => { const e = Object.assign(document.createElement
 hud.info().then(i => { I = i; montar(); novaVersao(i.atualizacao); });
 hud.ouvir('atualizacao', novaVersao);
 hud.ouvir('historico', h => { I.historico = h; if (sel === 'contador' || sel === 'costas') montar(); });
-hud.ouvir('estado', p => { if (!I) return; I.pacote = p; const o = I.cfg.mod.inimigos?.opcoes; if (o && p.meuPower && o.meupower !== p.meuPower) { o.meupower = p.meuPower; if (sel === 'inimigos') montar(); } vivo(); });
+hud.ouvir('estado', p => { if (!I) return; I.pacote = p; let mexeu = false; for (const k in p.ligado) if (I.cfg.mod[k] && I.cfg.mod[k].ligado !== p.ligado[k]) { I.cfg.mod[k].ligado = p.ligado[k]; mexeu = true; } if (mexeu) montar(); // desligado pelo X, no jogo
+  const o = I.cfg.mod.inimigos?.opcoes; if (o && p.meuPower && o.meupower !== p.meuPower) { o.meupower = p.meuPower; if (sel === 'inimigos') montar(); } vivo(); });
 function novaVersao(s) {
   const tem = ['disponivel', 'baixando', 'trocando'].includes(s.fase), N = $('nova'); N.hidden = !tem;
   if (tem) N.replaceChildren(el('div', {}, el('b', {}, `Versão ${s.nova} disponível`), el('ul', {}, ...(s.novidades || []).map(x => el('li', {}, x))), s.texto ? el('small', {}, s.texto + (s.fase === 'baixando' ? ` ${Math.round(s.feito * 100)}%` : '')) : ''),
@@ -59,6 +60,7 @@ function geral() {
     g('opacidade', { nome: 'Fundo dos painéis', tipo: 'faixa', min: 20, max: 100 }), g('escala', { nome: 'Tamanho de todos os painéis', tipo: 'faixa', min: 80, max: 160, passo: 10 }),
     g('intervalo', { nome: 'Ler a tela a cada (segundos)', tipo: 'numero', dica: 'Aumente para 2 ou 3 se o jogo perder quadros.' }),
     g('fixo', { nome: 'Fixar os painéis', tipo: 'liga', dica: 'Ligado, eles não podem ser arrastados. Atalho: Ctrl+Shift+L.' }),
+    g('menuJogo', { nome: 'Botão do Kinho HUD dentro do jogo', tipo: 'liga', dica: 'Clique nele para ligar e desligar os painéis sem sair do jogo.' }),
     g('ocultarGravacao', { nome: 'Esconder os painéis nas gravações', tipo: 'liga', dica: 'Você continua vendo, mas o gravador não.' }),
     el('p', {}, el('button', { className: 'btn', onclick: () => { hud.enviar('posicoes'); Object.values(I.cfg.mod).forEach(c => { c.tam = 100; }); } }, 'Voltar todos ao lugar e tamanho iniciais')));
 }
