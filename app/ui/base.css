@@ -1,0 +1,5 @@
+@font-face{font-family:BC;font-weight:500;src:url(barlow-condensed-latin-500-normal.woff2)}
+@font-face{font-family:BC;font-weight:600;src:url(barlow-condensed-latin-600-normal.woff2)}
+@font-face{font-family:BC;font-weight:700;src:url(barlow-condensed-latin-700-normal.woff2)}
+:root{color-scheme:dark;--fundo:#0d1117;--chapa:#151b24;--linha:#263040;--texto:#e8edf3;--fraco:#93a1b3;--ciano:#46c8ff;--ouro:#ffd400;--verde:#3ceb78;--verm:#ff5a5a}
+*{box-sizing:border-box}body{margin:0;color:var(--texto);font:500 15px/1.35 BC,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}[hidden]{display:none!important}

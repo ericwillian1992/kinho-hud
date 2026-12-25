@@ -1,0 +1,61 @@
+let I, sel = localStorage.sel || 'dps'; const $ = i => document.getElementById(i), C = $('conteudo');
+const el = (t, p = {}, ...f) => { const e = Object.assign(document.createElement(t), p); e.append(...f); return e; };
+hud.info().then(i => { I = i; montar(); novaVersao(i.atualizacao); });
+hud.ouvir('atualizacao', novaVersao);
+hud.ouvir('historico', h => { I.historico = h; if (sel === 'contador' || sel === 'costas') montar(); });
+hud.ouvir('estado', p => { if (!I) return; I.pacote = p; vivo(); });
+function novaVersao(s) {
+  const tem = ['disponivel', 'baixando', 'trocando'].includes(s.fase), N = $('nova'); N.hidden = !tem;
+  if (tem) N.replaceChildren(el('div', {}, el('b', {}, `Versão ${s.nova} disponível`), el('ul', {}, ...(s.novidades || []).map(x => el('li', {}, x))), s.texto ? el('small', {}, s.texto + (s.fase === 'baixando' ? ` ${Math.round(s.feito * 100)}%` : '')) : ''),
+    el('button', { className: 'btn', disabled: s.fase !== 'disponivel', onclick: () => hud.enviar('atualizar') }, s.fase === 'disponivel' ? 'Atualizar' : s.fase === 'baixando' ? 'Baixando' : 'Reabrindo'));
+  $('versao').replaceChildren('Versão ' + s.versao + ' ', tem ? '' : el('button', { className: 'elo', disabled: s.fase === 'procurando', onclick: () => hud.enviar('procurar') }, 'Procurar atualização'), !tem && s.texto ? el('span', {}, s.texto) : '');
+}
+function menu() {
+  $('menu').replaceChildren(...[...I.mods, { id: 'geral', nome: 'Ajustes gerais' }].map(m => el('button', { className: m.id === sel ? 'sel' : '', onclick: () => { sel = localStorage.sel = m.id; montar(); } }, m.nome, m.id === 'geral' ? '' : el('span', { className: 'ponto' + (I.cfg.mod[m.id].ligado ? ' on' : ''), title: I.cfg.mod[m.id].ligado ? 'Ligado' : 'Desligado' }))));
+}
+function campo(o, v, muda) {
+  const dica = o.dica ? el('small', {}, o.dica) : '';
+  if (o.tipo === 'varios') { const s = new Set(v); return el('div', { className: 'campo' }, o.nome, dica, el('div', { className: 'varios' }, ...o.valores.map(([k, n]) => el('label', {}, el('input', { type: 'checkbox', checked: s.has(k), onchange: e => { e.target.checked ? s.add(k) : s.delete(k); muda([...s]); } }), n)))); }
+  if (o.tipo === 'texto') return el('label', { className: 'campo' }, o.nome, dica, el('textarea', { value: v, spellcheck: false, oninput: e => muda(e.target.value) }));
+  const e = o.tipo === 'escolha' ? el('select', { onchange: x => muda(x.target.value) }, ...o.valores.map(k => Array.isArray(k) ? el('option', { value: k[0], selected: k[0] == v }, k[1]) : el('option', { selected: k == v }, String(k))))
+    : o.tipo === 'liga' ? el('input', { type: 'checkbox', checked: v, onchange: x => muda(x.target.checked) })
+    : o.tipo === 'faixa' ? el('input', { type: 'range', min: o.min, max: o.max, step: o.passo || 5, value: v, onchange: x => muda(+x.target.value) })
+    : o.tipo === 'curto' ? el('input', { type: 'text', value: v, oninput: x => muda(x.target.value) })
+    : el('input', { type: 'number', value: v, step: 'any', min: 0, onchange: x => { if (x.target.value !== '') muda(+x.target.value); } });
+  return el('label', { className: 'campo lado' }, el('span', {}, o.nome, dica), e);
+}
+function montar() {
+  menu(); C.replaceChildren();
+  if (sel === 'geral') return geral();
+  const m = I.mods.find(x => x.id === sel) || I.mods[0], c = I.cfg.mod[m.id]; sel = m.id;
+  C.append(el('div', { className: 'topo' }, el('h2', {}, m.nome), el('button', { className: 'btn' + (c.ligado ? '' : ' p'), onclick: () => { c.ligado = !c.ligado; hud.enviar('ligar', m.id, c.ligado); montar(); } }, c.ligado ? 'Desligar' : 'Ligar')), el('p', { className: 'desc' }, m.descricao));
+if (m.usaMotor) C.append(el('div', { id: 'motor', className: 'motor' }, el('span', { id: 'motorT' }), el('button', { id: 'motorB', className: 'btn p', hidden: true, onclick: () => hud.enviar('npcap') }, 'Baixar o Npcap')));
+  C.append(el('div', { className: 'previa' }, el('div', { className: 'moldura' }, el('header', {}, el('b', {}, m.nome), el('span', { id: 'pi' })), el('section', { id: 'pv' }))));
+  C.append(campo({ nome: 'Tamanho deste painel', tipo: 'faixa', min: 50, max: 250, dica: 'Ou puxe o canto dele no jogo.' }, c.tam, v => { c.tam = v; hud.enviar('tamanho', m.id, v); }), el('p', {}, el('button', { className: 'btn', onclick: () => { hud.enviar('posicoes', m.id); c.tam = 100; montar(); } }, 'Voltar este painel ao lugar e tamanho iniciais')));
+  if (m.acoes.length) C.append(el('p', {}, ...m.acoes.flatMap(a => [el('button', { className: 'btn', onclick: () => hud.enviar('acao', m.id, a.id) }, a.nome), ' '])));
+  if (m.regioes.length) C.append(el('h3', {}, 'Leitura pela tela (reserva)'), el('p', { className: 'desc' }, 'O app já pega estes valores direto do jogo. Marque as áreas só se ele não conseguir conectar.'), ...m.regioes.map(r => { const t = c.regioes[r.id]; return el('div', { className: 'item' }, el('div', {}, r.nome, el('small', {}, r.dica), t ? el('div', { className: 'lido', id: 'lido-' + r.id }) : ''), t ? el('button', { className: 'btn', onclick: () => { delete c.regioes[r.id]; hud.enviar('apagar-regiao', m.id, r.id); montar(); } }, 'Remover') : '', el('button', { className: 'btn', onclick: () => hud.enviar('calibrar', m.id, r.id) }, t ? 'Refazer' : 'Marcar área')); }));
+  if (m.opcoes.length) C.append(el('h3', {}, 'Opções'), ...m.opcoes.map(o => campo(o, c.opcoes[o.id], v => { c.opcoes[o.id] = v; hud.enviar('opcao', m.id, o.id, v); })));
+  if (m.id === 'contador') { const h = I.historico.filter(x => x.modulo === 'contador').slice(0, 15); C.append(el('h3', {}, 'Idas anteriores')); if (!h.length) C.append(el('p', { className: 'desc' }, 'As próximas idas ao Abismo aparecem aqui quando você parar a contagem.')); else { const t = el('table'); t.innerHTML = '<tr><th>Quando</th><th class="n">Tempo</th><th class="n">Pontos</th><th class="n">Kinah</th></tr>' + h.map(x => `<tr><td>${new Date(x.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td class="n">${tempo(x.segundos)}</td><td class="n">${fmt.format(x.pa)}</td><td class="n">${fmt.format(x.kinah)}</td></tr>`).join(''); C.append(t); } }
+  if (m.id === 'costas') { const h = I.historico.filter(x => x.modulo === 'costas').slice(0, 20); C.append(el('h3', {}, 'Lutas anteriores')); if (!h.length) C.append(el('p', { className: 'desc' }, 'As próximas lutas com 5 golpes ou mais aparecem aqui.')); else { const t = el('table'); t.innerHTML = '<tr><th>Quando</th><th>Contra</th><th class="n">Golpes</th><th class="n">Dano</th><th class="n">Costas</th></tr>' + h.map(x => `<tr><td>${new Date(x.quando).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td>${x.pvp ? 'Jogador' : 'Monstro'}</td><td class="n">${x.golpes}</td><td class="n">${curto(x.dano)}</td><td class="n">${Math.round(x.costas * 100)}%</td></tr>`).join(''); C.append(t); } }
+  if (m.id === 'eventos') C.append(el('p', { className: 'desc' }, 'Horários da comunidade (shugo.gg), consultados em 24/12/2026. A NCSOFT não publicou os horários do Global, então confira o primeiro de cada um no jogo.'));
+  vivo();
+}
+function geral() {
+  const g = (k, o) => campo(o, k === 'tela' ? I.telaAtual : I.cfg[k], v => { I.cfg[k] = v; if (k === 'tela') I.telaAtual = v; hud.enviar('geral', k, v); });
+  C.append(el('h2', {}, 'Ajustes gerais'), el('p', { className: 'desc' }, 'Use o jogo em modo janela sem borda. Os painéis acompanham a janela dele. Em tela cheia exclusiva eles podem ficar atrás do jogo.'),
+    g('tela', { nome: 'Tela para a leitura reserva', tipo: 'escolha', valores: I.telas.map(t => [t.id, t.nome]), dica: 'Se trocar de tela ou resolução, marque as áreas de novo.' }),
+    g('opacidade', { nome: 'Fundo dos painéis', tipo: 'faixa', min: 20, max: 100 }), g('escala', { nome: 'Tamanho de todos os painéis', tipo: 'faixa', min: 80, max: 160, passo: 10 }),
+    g('intervalo', { nome: 'Ler a tela a cada (segundos)', tipo: 'numero', dica: 'Aumente para 2 ou 3 se o jogo perder quadros.' }),
+    g('fixo', { nome: 'Fixar os painéis', tipo: 'liga', dica: 'Ligado, eles não podem ser arrastados. Atalho: Ctrl+Shift+L.' }),
+    g('ocultarGravacao', { nome: 'Esconder os painéis nas gravações', tipo: 'liga', dica: 'Você continua vendo, mas o gravador não.' }),
+    el('p', {}, el('button', { className: 'btn', onclick: () => { hud.enviar('posicoes'); Object.values(I.cfg.mod).forEach(c => { c.tam = 100; }); } }, 'Voltar todos ao lugar e tamanho iniciais')));
+}
+function vivo() {
+  const p = I.pacote; $('erro').hidden = !p.estadoCaptura; $('erro').textContent = p.estadoCaptura; const m = p.mods.find(x => x.id === sel); if (!m) return;
+  if ($('motor') && p.motor) { $('motorT').textContent = p.motor.texto; $('motor').classList.toggle('ok', p.motor.ok); $('motorB').hidden = !p.motor.npcap; }
+  if (I.cfg.mod[sel].ligado && Object.keys(m.estado).length && !m.estado.erro) { const r = TELAS[sel]?.(m.estado); if (r) { $('pv').innerHTML = r.html; $('pi').textContent = r.info || ''; } } else $('pv').innerHTML = marcar(m.estado.erro ? esc(m.estado.erro) : 'Desligado');
+  for (const e of document.querySelectorAll('.lido')) { const t = p.lido[sel + '.' + e.id.slice(5)]; e.textContent = t === undefined ? 'Área marcada, esperando a primeira leitura' : t ? 'Lendo: ' + t : 'Nada visível nessa área agora'; }
+}
+// ao voltar da marcacao, atualiza o que foi salvo
+addEventListener('focus', () => hud.info().then(i => { const mudou = JSON.stringify(i.cfg.mod) !== JSON.stringify(I?.cfg.mod); I = i; if (mudou) montar(); }));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) hud.info().then(i => { I = i; montar(); }); });

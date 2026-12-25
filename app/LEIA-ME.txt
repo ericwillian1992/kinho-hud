@@ -1,0 +1,48 @@
+KINHO HUD
+
+ANTES DE ABRIR
+Instale o Npcap (gratuito): https://npcap.com/#download
+Quem ja usa o Questlog ou outro medidor provavelmente ja tem. Na instalacao, pode deixar as opcoes padrao.
+
+COMO ABRIR
+1. Extraia o zip inteiro para uma pasta (ex.: Documentos\Kinho HUD).
+2. Abra "Kinho HUD.exe". O Windows pode mostrar um aviso azul, porque o app nao tem assinatura paga:
+   clique em "Mais informacoes" e "Executar assim mesmo".
+3. Deixe o jogo em janela sem borda.
+4. Abra o app antes de entrar com o personagem. Se o jogo ja estiver aberto, troque de mapa.
+
+ATALHOS
+Ctrl+Shift+H   mostrar ou esconder tudo
+Ctrl+Shift+L   fixar ou soltar os paineis
+Ctrl+Shift+F9  comecar ou parar a contagem do Abismo
+
+MOVER E MUDAR O TAMANHO
+Passe o mouse no painel: arraste pelo nome e puxe o canto amarelo de baixo para aumentar ou diminuir. Cada um e separado.
+O resto do painel deixa o clique passar para o jogo.
+
+DPS DA PT
+Por padrao aparecem so voce e a sua PT. O jogo manda a lista quando a PT muda ou quando voce troca de mapa.
+Se alguem da PT faltar, troque de mapa com o app aberto.
+
+COMO FUNCIONA
+O motor (motor\kinho-motor.exe) le uma copia do trafego do jogo que chega no seu computador.
+Ele nao le a memoria do jogo, nao mexe nos arquivos, nao envia nada e nao guarda os dados da rede. O app so usa a internet para procurar e baixar atualizacoes.
+
+COSTAS E NUMEROS
+Verde = o golpe pegou de costas. Vermelho = pegou de frente. A marca aparece depois do golpe.
+
+PARA ATUALIZAR
+Quando sair versao nova, o painel mostra o botao Atualizar. Ele baixa do GitHub so o que mudou, troca e reabre.
+Suas opcoes e o historico ficam salvos. Se a versao nova nao abrir, o app volta para a anterior.
+
+DEPOIS DE UMA ATUALIZACAO DO JOGO
+Os numeros podem parar ate o motor ser atualizado, como acontece com qualquer medidor.
+
+PARA ACRESCENTAR FUNCOES
+Cada pasta em resources\app\modulos e uma funcao: modulo.js faz a conta e resources\app\ui\telas.js diz como aparece.
+Os horarios dos eventos ficam em resources\app\dados\eventos.json.
+
+LICENCA
+O motor usa o codigo do A2Tools DPS Meter (https://github.com/taengu/A2Tools-DPS-Meter), licenca GPL-3.0, modificado em
+24/12/2026. Por isso o Kinho HUD tambem e GPL-3.0: se voce passar o app para outras pessoas, mande junto a pasta
+"codigo-do-motor" e o arquivo LICENCA-GPL-3.0.txt.

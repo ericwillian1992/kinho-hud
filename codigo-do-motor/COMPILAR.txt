@@ -1,0 +1,3 @@
+Motor do Kinho HUD, derivado do A2Tools DPS Meter 2.1.30 (commit de515d0, GPL-3.0).
+Mudancas: funcao "motor" no Cargo.toml, partes de janela, conta, envios e plugins deixadas de fora, e src/bin/kinho_motor.rs.
+Para compilar no Windows: cargo build --release --bin kinho-motor   (dentro da pasta leitor, apague antes .cargo/config.toml)

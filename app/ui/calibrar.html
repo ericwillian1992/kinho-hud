@@ -1,0 +1,7 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><link rel="stylesheet" href="base.css"><style>
+body{overflow:hidden;cursor:crosshair;user-select:none;background:#000}#f{position:fixed;inset:0;width:100vw;height:100vh}#s{position:fixed;border:2px solid var(--ouro);box-shadow:0 0 0 9999px #000a;pointer-events:none}
+#c{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:var(--chapa);border:1px solid var(--linha);border-radius:10px;padding:16px 20px;width:min(640px,92vw);cursor:default}#c.topo{bottom:auto;top:36px}
+h1{font-size:22px;margin:0 0 2px}p{margin:0;color:var(--fraco);font-size:16px}#r{margin:12px 0;padding:10px 12px;background:var(--fundo);border-radius:6px;font-size:18px;white-space:pre-wrap;min-height:44px}
+button{font:600 16px BC;border:0;border-radius:6px;padding:9px 16px;margin-right:8px;background:#2a3546;color:var(--texto);cursor:pointer}#ok{background:var(--ouro);color:#111}#ok:disabled{opacity:.4;cursor:default}</style>
+<img id="f" draggable="false" alt=""><div id="s" hidden></div><div id="c"><h1 id="n"></h1><p id="d"></p><div id="r">Arraste um retângulo em volta do texto.</div><button id="ok" disabled>Usar esta área</button><button id="x">Cancelar (Esc)</button></div>
+<script src="preparo.js"></script><script src="calibrar.js"></script></html>

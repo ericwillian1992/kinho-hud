@@ -1,0 +1,240 @@
+const { shell, app, BrowserWindow, ipcMain, screen, globalShortcut, Tray, Menu, nativeImage, desktopCapturer, session, Notification, net } = require('electron');
+const fs = require('fs'), path = require('path');
+const leitor = require('./lib/leitor'), criarMotor = require('./lib/motor'), atualizacao = require('./lib/atualizar');
+if (!app.requestSingleInstanceLock()) app.quit();
+
+// ---------- modulos: cada pasta em /modulos vira uma funcao do app
+const PASTA = path.join(__dirname, 'modulos');
+const MODS = fs.readdirSync(PASTA).filter(d => fs.existsSync(path.join(PASTA, d, 'modulo.js'))).map(d => {
+  try { return { pasta: d, ...require(path.join(PASTA, d, 'modulo.js')) }; } catch (e) { console.error('Modulo com erro:', d, e.message); return null; }
+}).filter(Boolean);
+const ORDEM = ['dps', 'costas', 'golpes', 'inimigos', 'contador', 'eventos'];
+MODS.sort((a, b) => (ORDEM.indexOf(a.id) + 1 || 99) - (ORDEM.indexOf(b.id) + 1 || 99));
+
+// ---------- configuracao salva
+const ARQ = () => path.join(app.getPath('userData'), 'config.json'), HIST = () => path.join(app.getPath('userData'), 'historico.json');
+const json = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+let cfg, salvarT;
+const salvar = () => { clearTimeout(salvarT); salvarT = setTimeout(gravar, 400); };
+const gravar = () => { if (!cfg) return; clearTimeout(salvarT); fs.writeFileSync(ARQ(), JSON.stringify(cfg, null, 2)); };
+function carregar() {
+  cfg = { fixo: false, visivel: true, opacidade: 88, escala: 100, ocultarGravacao: false, tela: null, intervalo: 1, mod: {}, ...json(ARQ(), {}) }; delete cfg.travado;
+  MODS.forEach((m, i) => {
+    const c = cfg.mod[m.id] = { ligado: true, rel: null, tam: 100, regioes: {}, opcoes: {}, ...cfg.mod[m.id] };
+    for (const o of m.opcoes || []) if (c.opcoes[o.id] === undefined) c.opcoes[o.id] = o.padrao;
+  });
+}
+
+let painel, captura, calib, tray, motor, atu; const jan = {}, vivos = {}, ultimo = {};
+const pre = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false };
+const tela = () => screen.getAllDisplays().find(d => String(d.id) === String(cfg.tela)) || screen.getPrimaryDisplay();
+const icone = () => nativeImage.createFromPath(path.join(__dirname, 'ui', 'icone.png'));
+
+// ---------- lugar dos paineis: sempre medido a partir da janela do jogo
+let jogo = null, minimizado = false; const alturas = {}; // alturas em 100%, sem o tamanho escolhido
+const area = () => jogo || tela().workArea;
+const mostrando = () => cfg.visivel && !minimizado;
+const esc = m => cfg.escala / 100 * cfg.mod[m.id].tam / 100;
+const largura = m => Math.round(m.tamanho[0] * esc(m)), altura = m => Math.ceil((alturas[m.id] || m.tamanho[1]) * esc(m));
+const TAM = [50, 250], entre = (v, a, b) => Math.min(b, Math.max(a, v));
+const guardarLugar = (m, b) => { const g = area(); cfg.mod[m.id].rel = [(b.x - g.x) / Math.max(1, g.width - b.width), (b.y - g.y) / Math.max(1, g.height - b.height)]; };
+function lugares() {
+  const g = area(), L = {}, postos = [];
+  for (const m of MODS) { // os que voce ja colocou no lugar
+    const w = largura(m), h = altura(m), c = cfg.mod[m.id]; if (!c.rel) continue;
+    let x = g.x + c.rel[0] * Math.max(1, g.width - w), y = g.y + c.rel[1] * Math.max(1, g.height - h);
+    const d = screen.getDisplayNearestPoint({ x: Math.round(x + w / 2), y: Math.round(y + 12) }).bounds;
+    if (x + w / 2 < d.x || x + w / 2 > d.x + d.width || y < d.y - 4 || y > d.y + d.height - 24) { x = entre(x, g.x, Math.max(g.x, g.x + g.width - w)); y = entre(y, g.y, Math.max(g.y, g.y + g.height - h)); }
+    L[m.id] = [x, y]; if (c.ligado && !m.livre) postos.push([x, y, w, h]);
+  }
+  // Sem lugar escolhido: coluna da esquerda abaixo dos menus do jogo e, quando ela enche, a da direita abaixo do minimapa.
+  let dir = false, y = g.y + g.height * .13;
+  for (const m of MODS) {
+    if (L[m.id]) continue; const w = largura(m), h = altura(m);
+    if (m.livre) { L[m.id] = [g.x + g.width * .56, g.y + g.height * .24]; continue; }
+    if (!cfg.mod[m.id].ligado) { L[m.id] = [g.x, g.y]; continue; }
+    const coluna = () => dir ? g.x + g.width - w - 10 : g.x + 10;
+    const bate = () => postos.find(p => coluna() < p[0] + p[2] && coluna() + w > p[0] && y < p[1] + p[3] && y + h > p[1]);
+    for (let i = 0; i < 20; i++) { const p = bate(); if (p) y = p[1] + p[3] + 6; if (!dir && y + h > g.y + g.height * .8) { dir = true; y = g.y + g.height * .37; } else if (!p) break; }
+    L[m.id] = [coluna(), Math.min(y, g.y + g.height - h - 10)]; y += h + 6;
+  }
+  return L;
+}
+function arrumar() {
+  const L = lugares();
+  for (const m of MODS) { const j = jan[m.id]; if (!j || j.isDestroyed() || pega?.m === m) continue; const [x, y] = L[m.id].map(Math.round), b = j.getBounds(), w = largura(m), h = altura(m); if (b.x !== x || b.y !== y || b.width !== w || b.height !== h) j.setBounds({ x, y, width: w, height: h }); }
+}
+function verJanela(d) {
+  if (minimizado !== !!d.minimizado) { minimizado = !!d.minimizado; for (const j of Object.values(jan)) mostrando() ? j.showInactive() : j.hide(); }
+  if (!d.janela) { if (!d.jogo && jogo) { jogo = null; arrumar(); } return; }
+  const [x, y, width, height] = d.janela, r = { x, y, width, height }, n = process.platform === 'win32' ? screen.screenToDipRect(null, r) : r;
+  if (!jogo || ['x', 'y', 'width', 'height'].some(k => jogo[k] !== n[k])) { jogo = n; arrumar(); }
+}
+ipcMain.on('altura', (ev, id, h) => {
+  const m = MODS.find(x => x.id === id); if (!m || m.livre || !jan[id] || ev.sender !== jan[id].webContents) return;
+  if (h > (alturas[id] || 0) && h < 900) { alturas[id] = h; arrumar(); } // so cresce, para nao ficar pulando na luta
+});
+
+// ---------- arrastar e mudar o tamanho a qualquer hora
+// O painel so recebe o clique na barra do nome e no canto; no resto, o clique passa para o jogo.
+let pega = null, mouseSolto = true, ultimoPonto = { x: 0, y: 0 }, mexeuEm = 0; const quadro = {};
+const dizer = (m, q) => { const j = jan[m.id], t = JSON.stringify(q); if (!j || j.isDestroyed() || quadro[m.id] === t) return; quadro[m.id] = t; j.setIgnoreMouseEvents(!q.zona); j.webContents.send('quadro', q); };
+function livreParaPegar(p) { // jogando com a camera presa, o ponteiro some e fica parado: ai os paineis nao podem segurar o clique
+  if (p.x !== ultimoPonto.x || p.y !== ultimoPonto.y) { ultimoPonto = p; mexeuEm = Date.now(); }
+  if (mouseSolto) return true;
+  const g = area(), centro = Math.abs(p.x - g.x - g.width / 2) < g.width * .06 && Math.abs(p.y - g.y - g.height / 2) < g.height * .06;
+  return !centro && Date.now() - mexeuEm < 1200;
+}
+function olharMouse() {
+  if (pega) return; const p = screen.getCursorScreenPoint(), pode = !cfg.fixo && !calib && livreParaPegar(p); let achou = false;
+  for (const m of [...MODS].reverse()) {
+    const j = jan[m.id]; if (!j || j.isDestroyed()) continue; let zona = '', perto = false;
+    if (pode && !achou && j.isVisible()) {
+      const b = j.getBounds(), x = p.x - b.x, y = p.y - b.y, e = esc(m), canto = Math.max(18, 24 * e);
+      if (x >= 0 && y >= 0 && x < b.width && y < b.height) { achou = perto = true; zona = x > b.width - canto && y > b.height - canto ? 'canto' : y < Math.max(20, 32 * e) ? 'barra' : ''; }
+    }
+    dizer(m, { perto, zona, zoom: esc(m) });
+  }
+}
+ipcMain.on('pega', (ev, tipo) => {
+  const m = MODS.find(x => jan[x.id]?.webContents === ev.sender); if (!m || cfg.fixo || pega) return;
+  for (const o of MODS) if (jan[o.id] && !cfg.mod[o.id].rel) guardarLugar(o, jan[o.id].getBounds()); // os outros ficam onde estao
+  pega = { m, tipo, p: screen.getCursorScreenPoint(), b: jan[m.id].getBounds(), tam: cfg.mod[m.id].tam, t: setInterval(seguir, 16) };
+});
+function seguir() {
+  const { m, tipo, p, b, tam } = pega, j = jan[m.id]; if (!j || j.isDestroyed()) return soltar();
+  const n = screen.getCursorScreenPoint(), dx = n.x - p.x, dy = n.y - p.y;
+  if (tipo === 'canto') {
+    cfg.mod[m.id].tam = Math.round(entre(tam * Math.max((b.width + dx) / b.width, (b.height + dy) / b.height), ...TAM));
+    dizer(m, { perto: true, zona: 'canto', zoom: esc(m) }); j.setBounds({ x: b.x, y: b.y, width: largura(m), height: altura(m) });
+  } else j.setBounds({ x: b.x + dx, y: b.y + dy, width: b.width, height: b.height });
+}
+function soltar() {
+  if (!pega) return; const { m, t } = pega; clearInterval(t);
+  if (jan[m.id] && !jan[m.id].isDestroyed()) { seguir(); guardarLugar(m, jan[m.id].getBounds()); }
+  pega = null; salvar(); arrumar(); mandar();
+}
+ipcMain.on('solta', soltar);
+ipcMain.on('tamanho', (_, id, v) => { const m = MODS.find(x => x.id === id); if (!m) return; const j = jan[id], b = j?.getBounds(); cfg.mod[id].tam = entre(+v || 100, ...TAM); if (b && cfg.mod[id].rel) guardarLugar(m, { x: b.x, y: b.y, width: largura(m), height: altura(m) }); salvar(); arrumar(); mandar(); });
+
+function abrirWidget(m) {
+  const pos = lugares()[m.id];
+  const j = jan[m.id] = new BrowserWindow({ x: Math.round(pos[0]), y: Math.round(pos[1]), width: largura(m), height: altura(m), frame: false, transparent: true, resizable: false, skipTaskbar: true, focusable: false, show: false, hasShadow: false, maximizable: false, fullscreenable: false, webPreferences: pre });
+  j.setAlwaysOnTop(true, 'screen-saver'); j.setIgnoreMouseEvents(true); j.setContentProtection(cfg.ocultarGravacao);
+  j.loadFile('ui/widget.html', { query: { id: m.id } });
+  j.webContents.on('did-finish-load', () => { delete quadro[m.id]; });
+  j.once('ready-to-show', () => { if (mostrando()) j.showInactive(); });
+  j.on('closed', () => { if (jan[m.id] === j) delete jan[m.id]; });
+}
+function fecharWidget(id) { if (jan[id]) { const j = jan[id]; delete jan[id]; j.destroy(); } }
+function refazerWidgets() { MODS.forEach((m, i) => { fecharWidget(m.id); if (cfg.mod[m.id].ligado) abrirWidget(m); }); arrumar(); }
+function aplicar() {
+  for (const j of Object.values(jan)) { j.setContentProtection(cfg.ocultarGravacao); mostrando() ? j.showInactive() : j.hide(); }
+  arrumar(); mandar();
+}
+
+function abrirPainel() {
+  if (painel) { painel.show(); painel.focus(); return; }
+  painel = new BrowserWindow({ width: 1000, height: 760, minWidth: 760, minHeight: 520, title: 'Kinho HUD', backgroundColor: '#0d1117', autoHideMenuBar: true, icon: icone(), webPreferences: pre });
+  painel.loadFile('ui/painel.html'); painel.on('closed', () => { painel = null; });
+}
+
+// ---------- leitura da tela
+const regioesAtivas = () => MODS.filter(m => cfg.mod[m.id].ligado).flatMap(m => m.regioes.filter(r => cfg.mod[m.id].regioes[r.id]).map(r => ({ mod: m.id, id: r.id, tipo: r.tipo, r: cfg.mod[m.id].regioes[r.id] })));
+function abrirCaptura() {
+  if (captura) captura.destroy();
+  captura = new BrowserWindow({ show: false, width: 300, height: 200, webPreferences: pre });
+  captura.loadFile('ui/captura.html');
+}
+let ocupado = false;
+async function lerTela() {
+  if (ocupado || calib || !captura || !regioesAtivas().length) return;
+  ocupado = true;
+  try { captura.webContents.send('cortar', regioesAtivas()); } catch { ocupado = false; }
+  clearTimeout(lerTela.t); lerTela.t = setTimeout(() => { ocupado = false; }, 15000);
+}
+ipcMain.on('recortes', async (_, l) => {
+  for (const x of l) {
+    try {
+      const txt = await leitor.ler(Buffer.from(x.png), x.tipo);
+      ultimo[x.mod + '.' + x.id] = txt; vivos[x.mod]?.aoLer?.(x.id, txt);
+    } catch (e) { console.error('leitura', x.mod, x.id, e.message); }
+  }
+  ocupado = false; mandar();
+});
+ipcMain.on('captura-erro', (_, e) => { ocupado = false; estadoCaptura = e; mandar(); });
+let estadoCaptura = '';
+ipcMain.on('captura-ok', () => { estadoCaptura = ''; });
+
+async function calibrar(mod, reg) {
+  if (calib) return; const d = tela();
+  if (!captura) { abrirCaptura(); await new Promise(r => captura.webContents.once('did-finish-load', r)); await new Promise(r => setTimeout(r, 900)); }
+  const esconder = [painel, ...Object.values(jan)].filter(j => j && j.isVisible()); esconder.forEach(j => j.hide());
+  await new Promise(r => setTimeout(r, 350));
+  const foto = await new Promise(r => { ipcMain.once('foto', (_, b) => r(b)); captura.webContents.send('foto'); setTimeout(() => r(null), 5000); });
+  const m = MODS.find(x => x.id === mod), R = m.regioes.find(x => x.id === reg);
+  const volta = () => { calib = null; painel?.show(); aplicar(); };
+  if (!foto) { estadoCaptura = 'Não consegui capturar a tela.'; return volta(); }
+  calib = new BrowserWindow({ ...d.bounds, frame: false, skipTaskbar: true, resizable: false, backgroundColor: '#000', webPreferences: pre });
+  calib.setAlwaysOnTop(true, 'screen-saver'); calib.setBounds(d.bounds);
+  calib.loadFile('ui/calibrar.html');
+  calib.webContents.once('did-finish-load', () => calib.webContents.send('calibrar', { foto, nome: `${m.nome}: ${R.nome}`, dica: R.dica, tipo: R.tipo, atual: cfg.mod[mod].regioes[reg] }));
+  calib.on('closed', volta);
+  calibrar.alvo = [mod, reg];
+}
+ipcMain.handle('testar', async (_, png, tipo) => leitor.ler(Buffer.from(png), tipo));
+ipcMain.on('regiao', (_, r) => { const [m, g] = calibrar.alvo; if (r) { cfg.mod[m].regioes[g] = r; delete ultimo[m + '.' + g]; salvar(); } calib?.close(); });
+
+// ---------- estado e comandos
+function pacote() {
+  const mods = MODS.map(m => { let e = {}; try { e = cfg.mod[m.id].ligado ? vivos[m.id].estado() : {}; } catch (x) { e = { erro: x.message }; } return { id: m.id, estado: e }; });
+  return { fixo: cfg.fixo, tam: Object.fromEntries(MODS.map(m => [m.id, cfg.mod[m.id].tam])), zoom: Object.fromEntries(MODS.map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
+}
+function mandar() { const p = pacote(); for (const j of [painel, ...Object.values(jan)]) if (j && !j.isDestroyed()) j.webContents.send('estado', p); }
+ipcMain.handle('info', () => ({
+  mods: MODS.map(m => ({ id: m.id, pasta: m.pasta, nome: m.nome, descricao: m.descricao, usaMotor: !!m.usaMotor, regioes: m.regioes, opcoes: m.opcoes || [], acoes: m.acoes || [] })),
+  atualizacao: atu.estado(), cfg, telas: screen.getAllDisplays().map((d, i) => ({ id: String(d.id), nome: `Tela ${i + 1} (${Math.round(d.size.width * d.scaleFactor)}×${Math.round(d.size.height * d.scaleFactor)})` })), telaAtual: String(tela().id), historico: json(HIST(), []), pacote: pacote(),
+}));
+ipcMain.on('opcao', (_, m, o, v) => { cfg.mod[m].opcoes[o] = v; salvar(); if (MODS.find(x => x.id === m).opcoes.find(x => x.id === o)?.reiniciaMotor) motor.reiniciar(); mandar(); });
+ipcMain.on('npcap', () => shell.openExternal('https://npcap.com/#download'));
+ipcMain.on('ligar', (_, id, v) => { cfg.mod[id].ligado = v; salvar(); v ? abrirWidget(MODS.find(m => m.id === id)) : fecharWidget(id); arrumar(); mandar(); });
+ipcMain.on('geral', (_, k, v) => { cfg[k] = v; salvar(); if (k === 'tela' && captura) abrirCaptura(); if (k === 'intervalo') ritmo(); aplicar(); });
+ipcMain.on('acao', (_, m, a) => { vivos[m]?.acao?.(a); mandar(); });
+ipcMain.on('calibrar', (_, m, r) => calibrar(m, r));
+ipcMain.on('apagar-regiao', (_, m, r) => { delete cfg.mod[m].regioes[r]; delete ultimo[m + '.' + r]; salvar(); mandar(); });
+ipcMain.on('posicoes', (_, id) => { MODS.forEach(m => { if (!id || m.id === id) Object.assign(cfg.mod[m.id], { rel: null, tam: 100 }); }); salvar(); arrumar(); mandar(); });
+
+function avisar(titulo, corpo) { if (Notification.isSupported()) new Notification({ title: titulo, body: corpo, icon: icone() }).show(); for (const j of Object.values(jan)) j.webContents.send('aviso', titulo, corpo); }
+let relogio; function ritmo() { clearInterval(relogio); relogio = setInterval(lerTela, Math.max(.5, cfg.intervalo) * 1000); }
+const trocar = k => { cfg[k] = !cfg[k]; salvar(); aplicar(); };
+
+app.on('second-instance', abrirPainel);
+app.on('window-all-closed', () => {});
+ipcMain.on('procurar', () => atu.procurar(true));
+ipcMain.on('atualizar', () => atu.atualizar());
+app.on('before-quit', () => { atu?.deuCerto(); gravar(); leitor.fechar(); motor?.fechar(); });
+app.whenReady().then(() => {
+  app.setAppUserModelId('kinho.hud'); carregar();
+  session.defaultSession.setDisplayMediaRequestHandler(async (_, cb) => {
+    try { const s = await desktopCapturer.getSources({ types: ['screen'] }); cb({ video: s.find(x => x.display_id === String(tela().id)) || s[0] }); } catch { cb({}); }
+  });
+  for (const m of MODS) vivos[m.id] = m.criar({
+    motor: () => motor?.situacao(), opcoes: () => cfg.mod[m.id].opcoes, meuPower: () => +cfg.mod.inimigos?.opcoes.meupower || null, temRegiao: r => !!cfg.mod[m.id].regioes[r], avisar, enviar: x => { const j = jan[m.id]; if (j && !j.isDestroyed()) j.webContents.send('evento', x); },
+    historico: x => { const h = json(HIST(), []); h.unshift({ modulo: m.id, ...x }); fs.writeFileSync(HIST(), JSON.stringify(h.slice(0, 500), null, 1)); painel?.webContents.send('historico', h.slice(0, 500)); },
+  });
+  atu = atualizacao.criar({
+    pasta: path.join(app.getPath('userData'), 'atualizacao'), buscar: (u, o) => net.fetch(u, o),
+    aoMudar: s => { if (painel && !painel.isDestroyed()) painel.webContents.send('atualizacao', s); tray?.setToolTip(s.fase === 'disponivel' ? 'Kinho HUD: versão ' + s.nova + ' disponível' : 'Kinho HUD'); },
+    antesDeTrocar: () => { gravar(); motor.fechar(); }, reabrir: () => { app.relaunch(); app.exit(0); },
+  });
+  setTimeout(() => atu.deuCerto(), 12000); setTimeout(() => atu.procurar(), 3000); setInterval(() => atu.procurar(), 36e5);
+  motor = criarMotor({ modo: () => cfg.mod.dps?.opcoes.modo || 'allTargets', aoMouse: v => { mouseSolto = v; }, aoLer: d => { verJanela(d); for (const v of Object.values(vivos)) v.aoMotor?.(d); }, aoGolpes: l => { for (const [id, v] of Object.entries(vivos)) if (cfg.mod[id].ligado) v.aoGolpes?.(l); } }); motor.ligar();
+  if (regioesAtivas().length) abrirCaptura(); refazerWidgets(); abrirPainel(); ritmo(); setInterval(mandar, 1000); setInterval(olharMouse, 50);
+  tray = new Tray(icone().resize({ width: 16, height: 16 })); tray.setToolTip('Kinho HUD');
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir painel', click: abrirPainel }, { label: 'Mostrar / esconder no jogo', click: () => trocar('visivel') }, { label: 'Fixar / soltar painéis', click: () => trocar('fixo') }, { label: 'Voltar painéis para o lugar inicial', click: () => ipcMain.emit('posicoes') }, { type: 'separator' }, { label: 'Fechar o Kinho HUD', click: () => app.quit() }]));
+  tray.on('click', abrirPainel);
+  globalShortcut.register('Control+Shift+H', () => trocar('visivel'));
+  globalShortcut.register('Control+Shift+L', () => trocar('fixo'));
+  globalShortcut.register('Control+Shift+F9', () => { vivos.contador?.acao('alternar'); mandar(); });
+  if (process.env.KH_TESTE) require(process.env.KH_TESTE)({ cfg, jan, painel: () => painel, calib: () => calib, calibrar, pacote, app, aplicar, atu });
+});

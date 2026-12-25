@@ -1,0 +1,33 @@
+const id = new URLSearchParams(location.search).get('id'), $ = i => document.getElementById(i);
+const zoom = z => { document.documentElement.style.zoom = z; };
+hud.info().then(i => { $('t').textContent = i.mods.find(m => m.id === id).nome; pintar(i.pacote); });
+function pintar(p) {
+  document.documentElement.style.setProperty('--op', p.opacidade / 100); if (!pego) zoom(p.zoom[id]);
+  const e = p.mods.find(m => m.id === id)?.estado; if (!e) return;
+  if (e.erro || !TELAS[id]) { $('c').innerHTML = marcar(esc(e.erro || 'Módulo sem tela')); return; }
+  if (id === 'golpes' || id === 'eventos' && !e.lista) return;
+  const r = TELAS[id](e); $('info').textContent = r.info || ''; $('c').innerHTML = r.html; hud.enviar('altura', id, $('w').offsetHeight + 8);
+}
+// arrastar pela barra do nome, mudar o tamanho pelo canto
+let pego = false; const larga = () => { if (pego) { pego = false; hud.enviar('solta'); } };
+hud.ouvir('quadro', q => { document.body.classList.toggle('perto', q.perto); zoom(q.zoom); });
+for (const [e, tipo] of [[document.querySelector('header'), 'barra'], [$('canto'), 'canto']]) {
+  e.onpointerdown = v => { if (v.button) return; e.setPointerCapture(v.pointerId); pego = true; hud.enviar('pega', tipo); };
+  e.onpointerup = e.onpointercancel = e.onlostpointercapture = larga; e.onpointermove = v => { if (!v.buttons) larga(); };
+}
+hud.ouvir('estado', pintar);
+if (id === 'eventos') hud.ouvir('aviso', () => { const a = new AudioContext(); [660, 880].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; o.connect(g).connect(a.destination); g.gain.setValueAtTime(.12, a.currentTime + i * .16); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + i * .16 + .3); o.start(a.currentTime + i * .16); o.stop(a.currentTime + i * .16 + .32); }); });
+
+if (id === 'golpes') {
+  document.body.classList.add('livre'); let faixa = 0;
+  hud.ouvir('evento', x => {
+    x.golpes.forEach((g, i) => setTimeout(() => {
+      const d = document.createElement('div'), lado = x.marca !== 'nada' && !g.errou ? (g.costas ? 'cost' : g.frente ? 'fren' : '') : '';
+      d.className = `num ${lado} ${g.critico ? 'crit' : ''} ${g.errou ? 'perdeu' : ''}`; d.textContent = g.errou ? 'Errou' : fmt.format(g.dano);
+      const extra = [x.marca === 'rotulo' && lado ? (g.costas ? 'COSTAS' : 'FRENTE') : '', x.habilidade ? g.nome : ''].filter(Boolean).join(' ');
+      if (extra) { const s = document.createElement('small'); s.textContent = ' ' + extra; d.append(s); }
+      faixa = (faixa + 1) % 2; d.style.left = [0, 50][faixa] + '%'; $('c').append(d); d.onanimationend = () => d.remove();
+      while ($('c').children.length > 24) $('c').firstChild.remove();
+    }, i * 90));
+  });
+}

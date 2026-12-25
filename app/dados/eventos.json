@@ -1,0 +1,17 @@
+{
+  "fuso": "America/Sao_Paulo",
+  "fonte": "shugo.gg/timers, consultado em 24/12/2026. A NCSOFT nao publicou os horarios do Global.",
+  "eventos": [
+    {"id":"fenda","nome":"Fenda Espacial","ingles":"Spacetime Rift","horas":["02:00","05:00","08:00","11:00","14:00","17:00","20:00","23:00"],"dura":60,"nota":"Portal aberto só 10 min","aviso":true},
+    {"id":"shugo","nome":"Festival Shugo","ingles":"Shugo Festival","minuto":0,"dura":10,"aviso":false},
+    {"id":"invasao","nome":"Invasão Dimensional","ingles":"Dimensional Invasion","minuto":30,"dura":15,"aviso":false},
+    {"id":"arena","nome":"Arena de Táticas 10x10","ingles":"Battlefield","blocos":[{"hora":"11:00","dura":180},{"hora":"19:00","dura":120}],"aviso":true},
+    {"id":"cerco","nome":"Cerco de Artefatos","ingles":"Artifact Siege","dias":[4,6],"horas":["21:00"],"dura":30,"grupo":true,"aviso":true},
+    {"id":"chefescerco","nome":"Chefes do Cerco","ingles":"Tamasa, Argo e Kaira","dias":[4,6],"horas":["21:30"],"dura":30,"grupo":true,"aviso":true},
+    {"id":"nahma","nome":"Guardião Nahma","ingles":"Guardian Lord Nahma","dias":[5,0],"horas":["21:00"],"dura":30,"grupo":true,"aviso":true},
+    {"id":"kaira","nome":"Vigia Kaira","ingles":"Watcher Kaira","horas":["01:00","04:00","07:00","10:00","13:00","16:00","19:00","22:00"],"dura":30,"nota":"Abismo Inferior, local aleatório","aviso":false},
+    {"id":"argo","nome":"Argo, Rei dos Espíritos","ingles":"Argo, the Spirit King","horas":["10:30","22:30"],"dura":30,"nota":"Abismo Inferior","aviso":false},
+    {"id":"diario","nome":"Reset diário","ingles":"Daily reset","horas":["04:00"],"dura":0,"aviso":false},
+    {"id":"semanal","nome":"Reset semanal","ingles":"Weekly reset","dias":[3],"horas":["04:00"],"dura":0,"aviso":false}
+  ]
+}

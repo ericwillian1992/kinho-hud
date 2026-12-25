@@ -1,0 +1,30 @@
+const a = require('assert'), { numero, numeros } = require('./lib/numeros');
+a.equal(numero('3,966'), 3966); a.equal(numero('3.966'), 3966); a.equal(numero('241.5K'), 241500); a.equal(numero('1.234.567'), 1234567); a.equal(numero('12.34'), null); a.equal(numero('abc'), null); a.equal(numero('1.2M'), 1200000);
+const inim = require('./modulos/inimigos/modulo')._teste.interpretar;
+a.deepEqual(inim('® Gladiador PC 241.5K GS 3.293'), { classe: 'Gladiador', power: 241500, gs: 3293 }); a.equal(inim('PC 2415'), null);
+for (const x of ['_ 1% Gladiador PC2415K G53.293', '> Gladiador pc 241.5K cS 3.293', '& Gladiador PC241.5K 653.293', '4 Gladiador PC 241.5K Gs 3293 :']) a.deepEqual(inim(x), { classe: 'Gladiador', power: 241500, gs: 3293 }, x);
+a.equal(inim('Gladiador PC 241.5K').gs, null); a.equal(require('./modulos/inimigos/modulo')._teste.maisLido([3293, 3203, 3293, null]), 3293); a.equal(inim('nada'), null);
+const ln = require('./modulos/inimigos/modulo')._teste.limparNome; a.equal(ln('¢ KalelLUM]'), 'Kale[LUM]'); a.equal(ln('Kale[LUM]'), 'Kale[LUM]'); a.equal(ln('Darulca'), 'Darulca');
+const { Medidor } = require('./modulos/contador/modulo')._teste, m = new Medidor(); [100, 100, 150, 150, 9150, 160, 160, 60, 60, 80, 80].forEach(v => m.ler(v)); a.equal(m.ganho, 80);
+const { calcular, eventos } = require('./modulos/eventos/modulo')._teste, ev = i => eventos.find(e => e.id === i), t = (d, h, mi) => d * 1440 + h * 60 + mi;
+a.equal(calcular(ev('cerco'), t(4, 20, 50), 1).falta, 600); a.equal(calcular(ev('cerco'), t(4, 21, 7), 2).ativo, 28 * 60); a.equal(calcular(ev('cerco'), t(6, 22, 0), 1).falta, (4 * 1440 + 23 * 60 + 1440 - 1440) * 60);
+a.equal(calcular(ev('fenda'), t(6, 23, 30), 1).falta, 150 * 60); a.equal(calcular(ev('shugo'), t(0, 0, 0), 1).ativo, 600); a.equal(calcular(ev('arena'), t(1, 13, 0), 1).ativo, 3600); a.equal(calcular(ev('fenda'), t(0, 0, 10), 1).ativo, 0);
+const m2 = new Medidor(); [3966, 3966, 13966, 13966, 3966, 3966, 4000, 4000].forEach(v => m2.ler(v)); a.equal(m2.ganho, 34);
+const ctx = o => ({ opcoes: () => o, temRegiao: () => false, motor: () => ({ ok: true }), meuPower: () => 219500, historico() {}, avisar() {} });
+const J = (nome, dano, eu) => ({ nome, dano, dps: dano / 10, power: 2e5, eu, classe: 'X' }), base = { eu: { power: 219500 }, luta: { tempo: 10000, jogadores: [J('A', 500), J('B', 400), J('Eu', 100, true)] }, alvo: { nome: 'Kale', classe: 'Gladiador', power: 241500, gs: 3293, lado: 'enemy' }, conectado: true, pa: 4000, kinah: 100 };
+const P = (id, nome, dano, x = {}) => ({ id, nome, dano, power: 2e5, classe: 'X', ...x }), lu = (...j) => ({ ...base, luta: { tempo: 1, jogadores: j } }), oD = { linhas: 2, quem: 'pt', pausa: 15 };
+const agora0 = Date.now; let rel = 1e6; Date.now = () => rel; const passa = (d, ms, ...j) => { rel += ms; d.aoMotor(lu(...j)); };
+const D = require('./modulos/dps/modulo').criar(ctx(oD)), eu = v => P(1, '15724', v, { eu: true, pt: false, power: null }), ami = v => P(2, 'Amigo', v, { pt: true }), fora = v => P(3, 'Estranho', v, { pt: false });
+passa(D, 500, fora(9e6)); a.equal(D.estado().lista.length, 0); // gente de fora nao abre a luta
+rel += 59500; passa(D, 500, fora(98e6)); passa(D, 500, fora(99e6), eu(1000), ami(3000)); passa(D, 500, fora(99e6), eu(2000), ami(6000)); let de = D.estado();
+a.deepEqual(de.lista.map(x => [x.nome, x.dano]), [['Amigo', 6000], ['Você', 2000]]); a.equal(de.total, 8000); a.equal(de.lista[1].power, 219500); a.ok(de.lista[1].dps >= 1900, 'tempo dos outros nao conta');
+oD.quem = 'eu'; passa(D, 500, fora(99e6), eu(2500), ami(9000)); a.deepEqual(D.estado().lista.map(x => x.dano), [500]); 
+oD.quem = 'pt'; passa(D, 500, eu(2500), ami(9000)); rel += 20000; passa(D, 500, eu(2600), ami(9000)); a.equal(D.estado().total, 100); // luta nova depois da pausa
+passa(D, 500, eu(50), ami(10)); a.equal(D.estado().total, 100); // conta que diminui nao vira dano
+oD.quem = 'todos'; passa(D, 500, eu(60), ami(10), fora(700)); a.equal(D.estado().total, 710); Date.now = agora0;
+const I = require('./modulos/inimigos/modulo').criar(ctx({ meupower: 1, linhas: 4 })); I.aoMotor(base); I.aoMotor(base); I.aoMotor({ ...base, alvo: { ...base.alvo, nome: 'Amigo', lado: 'ally' } }); a.equal(I.estado().lista.length, 1); a.equal(I.estado().alvo, null); a.equal(I.estado().eu, 219500);
+const Co = require('./modulos/contador/modulo').criar(ctx({ auto: true, mapas: '' })); Co.aoMotor(base); Co.acao('alternar'); Co.aoMotor(base); Co.aoMotor({ ...base, pa: 4105, kinah: 90 }); Co.aoMotor({ ...base, pa: 4105, kinah: 190 }); a.deepEqual(Co.estado().itens.map(x => x.ganho), [105, 100]);
+const Cs = require('./modulos/costas/modulo').criar(ctx({ pausa: 15, linhas: 5, so: 'pvp' })), G = (nome, costas, x = {}) => ({ nome, dano: 100, costas, frente: !costas, jogador: true, ...x });
+Cs.aoGolpes([G('Heart Gore', true), G('Heart Gore', false), G('Heart Gore', true), G('X', true, { jogador: false }), G('Dot', false, { tempo: true, frente: false })]); const ce = Cs.estado(); a.equal(ce.golpes, 3); a.equal(Math.round(ce.taxa * 100), 67); a.equal(ce.hab.length, 1); a.equal(ce.dano, 400); a.equal(Math.round(ce.parteDano * 100), 67);
+const At = require('./lib/atualizar'); a.ok(At.maior('0.10.0', '0.9.9')); a.ok(!At.maior('0.5.0', '0.5.0')); for (const c of ['../x', 'a/../../x', '/x', 'C:/x', 'a\\b', 'node_modules/x', '']) a.ok(!At.seguro(c), c); a.ok(At.seguro('motor/dados/i18n/npcs/pt.json'));
+console.log('Tudo certo');
