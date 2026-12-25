@@ -100,16 +100,17 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
         let d = calc.get_dps();
         let eu = arm.local_player_id();
         let pt = arm.fight_roster();
+        let meu = arm.own_power_now().or_else(|| arm.local_profile().combat_power);
         let jogadores: Vec<Value> = d.map.iter().filter(|(_, p)| !p.is_others && p.amount > 0.0).map(|(id, p)| {
             let sou = Some(i64::from(*id)) == eu;
-            let power = if p.combat_power > 0 { Some(p.combat_power) } else if sou { arm.own_combat_power() } else { None };
+            let power = if sou { meu } else { None }.or((p.combat_power > 0).then_some(p.combat_power));
             json!({"id": id, "nome": p.nickname, "classe": p.job, "power": power, "gs": (p.gear_score > 0).then_some(p.gear_score), "dps": p.dps.round(), "dano": p.amount.round(), "eu": sou, "pt": pt.contains_key(p.nickname.trim())})
         }).collect();
         let janela = if jogo { platform::window_detector::game_client_rect() } else { None };
         escrever(&json!({
             "janela": janela.filter(|j| !j.1).map(|j| j.0), "minimizado": janela.is_some_and(|j| j.1),
             "tamanhoPt": pt.len(), "npcap": npcap, "capturando": cap.is_running(), "jogo": jogo, "conectado": porta.current_port().is_some(),
-            "eu": {"nome": arm.local_character_name(), "power": arm.own_combat_power()},
+            "eu": {"nome": arm.local_character_name(), "power": meu},
             "luta": {"alvo": d.target_name, "alvoId": if d.target_mode == "allTargets" { 0 } else { d.target_id }, "tempo": d.battle_time, "jogadores": jogadores},
             "alvo": alvo,
             // Totais do jogo: pontos da semana e Kinah ganho no dia. O app mede a diferenca desde a entrada.
@@ -145,7 +146,9 @@ mod simulacao {
     pub fn comecar(arm: Arc<DataStorage>) {
         let g = [(101, "Kinho", JobClass::Assassin, 219_500, 3050, 5200, 11), (102, "Mellina", JobClass::Cleric, 225_100, 3110, 1900, 17),
                  (103, "Agamemnon", JobClass::Gladiator, 231_000, 3180, 4300, 12), (104, "Sintheus", JobClass::Ranger, 214_300, 2990, 4700, 14)];
-        arm.set_local_identity_from_game(101, Some("Kinho".into()));
+        // Como quando o app abre com o personagem ja logado: o nome nao chegou.
+        let sem_nome = std::env::args().any(|a| a == "--sem-nome");
+        if !sem_nome { arm.set_local_identity_from_game(101, Some("Kinho".into())); }
         arm.note_own_combat_power(219_500);
         arm.set_party_roster(g.iter().enumerate().map(|(i, x)| (x.1.to_string(), PartyMember { slot: i as u8 + 1, level: 45, gear_score: x.4, combat_power: x.3, server_id: 1001, dbid: 1000 + i as u64, job: Some(x.2), ready: false })).collect(), true);
         for x in &g { arm.append_nickname_authoritative(x.0, x.1); }
@@ -170,6 +173,7 @@ mod simulacao {
                 arm.append_damage(p);
                 if n % 12 == 0 { pa += 105; k += 8_400; arm.set_abyss_points(pa, 60_000, t); arm.set_kinah_today(k, t, false); }
                 if n == 6 { arm.note_target(900); }
+                if n == 12 { arm.note_own_combat_power(221_040); } // trocou de equipamento
                 std::thread::sleep(Duration::from_millis(400));
             }
         });

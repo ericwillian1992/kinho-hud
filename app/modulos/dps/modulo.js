@@ -36,7 +36,7 @@ module.exports = {
       acao() { L.zerar(); },
       estado() {
         const t = L.tempo(Date.now()), l = Object.values(L.j), tot = l.reduce((s, x) => s + x.dano, 0), o = ctx.opcoes();
-        let r = l.map(x => ({ ...x, dps: Math.round(x.dano / t * 1000), nome: x.nome && !/^\d+$/.test(x.nome) ? x.nome : x.eu ? 'Você' : x.classe || 'Jogador', power: x.power || (x.eu ? ctx.meuPower() : null), parte: tot ? x.dano / tot : 0 })).sort((a, b) => b.dano - a.dano);
+        let r = l.map(x => ({ ...x, dps: Math.round(x.dano / t * 1000), nome: x.nome && !/^\d+$/.test(x.nome) ? x.nome : x.eu ? 'Você' : x.classe || 'Jogador', power: (x.eu && ctx.meuPower()) || x.power, parte: tot ? x.dano / tot : 0 })).sort((a, b) => b.dano - a.dano);
         const n = Math.max(1, +o.linhas), eu = r.findIndex(x => x.eu); if (eu >= n) r.splice(n - 1, 0, r.splice(eu, 1)[0]); // voce sempre aparece
         return { lista: r.slice(0, n), total: tot, tempo: Math.round(t / 1000), motor: ctx.motor() };
       },

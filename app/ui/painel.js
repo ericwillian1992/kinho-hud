@@ -3,7 +3,7 @@ const el = (t, p = {}, ...f) => { const e = Object.assign(document.createElement
 hud.info().then(i => { I = i; montar(); novaVersao(i.atualizacao); });
 hud.ouvir('atualizacao', novaVersao);
 hud.ouvir('historico', h => { I.historico = h; if (sel === 'contador' || sel === 'costas') montar(); });
-hud.ouvir('estado', p => { if (!I) return; I.pacote = p; vivo(); });
+hud.ouvir('estado', p => { if (!I) return; I.pacote = p; const o = I.cfg.mod.inimigos?.opcoes; if (o && p.meuPower && o.meupower !== p.meuPower) { o.meupower = p.meuPower; if (sel === 'inimigos') montar(); } vivo(); });
 function novaVersao(s) {
   const tem = ['disponivel', 'baixando', 'trocando'].includes(s.fase), N = $('nova'); N.hidden = !tem;
   if (tem) N.replaceChildren(el('div', {}, el('b', {}, `Versão ${s.nova} disponível`), el('ul', {}, ...(s.novidades || []).map(x => el('li', {}, x))), s.texto ? el('small', {}, s.texto + (s.fase === 'baixando' ? ` ${Math.round(s.feito * 100)}%` : '')) : ''),

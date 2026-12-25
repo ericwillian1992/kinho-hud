@@ -188,7 +188,7 @@ ipcMain.on('regiao', (_, r) => { const [m, g] = calibrar.alvo; if (r) { cfg.mod[
 // ---------- estado e comandos
 function pacote() {
   const mods = MODS.map(m => { let e = {}; try { e = cfg.mod[m.id].ligado ? vivos[m.id].estado() : {}; } catch (x) { e = { erro: x.message }; } return { id: m.id, estado: e }; });
-  return { fixo: cfg.fixo, tam: Object.fromEntries(MODS.map(m => [m.id, cfg.mod[m.id].tam])), zoom: Object.fromEntries(MODS.map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
+  return { meuPower: cfg.mod.inimigos?.opcoes.meupower, fixo: cfg.fixo, tam: Object.fromEntries(MODS.map(m => [m.id, cfg.mod[m.id].tam])), zoom: Object.fromEntries(MODS.map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
 }
 function mandar() { const p = pacote(); for (const j of [painel, ...Object.values(jan)]) if (j && !j.isDestroyed()) j.webContents.send('estado', p); }
 ipcMain.handle('info', () => ({
@@ -204,6 +204,8 @@ ipcMain.on('calibrar', (_, m, r) => calibrar(m, r));
 ipcMain.on('apagar-regiao', (_, m, r) => { delete cfg.mod[m].regioes[r]; delete ultimo[m + '.' + r]; salvar(); mandar(); });
 ipcMain.on('posicoes', (_, id) => { MODS.forEach(m => { if (!id || m.id === id) Object.assign(cfg.mod[m.id], { rel: null, tam: 100 }); }); salvar(); arrumar(); mandar(); });
 
+// O ultimo Power que o jogo informou fica salvo para a proxima vez que o app abrir.
+function meuPowerDoJogo(p) { const o = cfg.mod.inimigos?.opcoes; if (p > 0 && o && o.meupower !== p) { o.meupower = p; salvar(); mandar(); } }
 function avisar(titulo, corpo) { if (Notification.isSupported()) new Notification({ title: titulo, body: corpo, icon: icone() }).show(); for (const j of Object.values(jan)) j.webContents.send('aviso', titulo, corpo); }
 let relogio; function ritmo() { clearInterval(relogio); relogio = setInterval(lerTela, Math.max(.5, cfg.intervalo) * 1000); }
 const trocar = k => { cfg[k] = !cfg[k]; salvar(); aplicar(); };
@@ -228,7 +230,7 @@ app.whenReady().then(() => {
     antesDeTrocar: () => { gravar(); motor.fechar(); }, reabrir: () => { app.relaunch(); app.exit(0); },
   });
   setTimeout(() => atu.deuCerto(), 12000); setTimeout(() => atu.procurar(), 3000); setInterval(() => atu.procurar(), 36e5);
-  motor = criarMotor({ modo: () => cfg.mod.dps?.opcoes.modo || 'allTargets', aoMouse: v => { mouseSolto = v; }, aoLer: d => { verJanela(d); for (const v of Object.values(vivos)) v.aoMotor?.(d); }, aoGolpes: l => { for (const [id, v] of Object.entries(vivos)) if (cfg.mod[id].ligado) v.aoGolpes?.(l); } }); motor.ligar();
+  motor = criarMotor({ modo: () => cfg.mod.dps?.opcoes.modo || 'allTargets', aoMouse: v => { mouseSolto = v; }, aoLer: d => { verJanela(d); meuPowerDoJogo(d.eu.power); for (const v of Object.values(vivos)) v.aoMotor?.(d); }, aoGolpes: l => { for (const [id, v] of Object.entries(vivos)) if (cfg.mod[id].ligado) v.aoGolpes?.(l); } }); motor.ligar();
   if (regioesAtivas().length) abrirCaptura(); refazerWidgets(); abrirPainel(); ritmo(); setInterval(mandar, 1000); setInterval(olharMouse, 50);
   tray = new Tray(icone().resize({ width: 16, height: 16 })); tray.setToolTip('Kinho HUD');
   tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir painel', click: abrirPainel }, { label: 'Mostrar / esconder no jogo', click: () => trocar('visivel') }, { label: 'Fixar / soltar painéis', click: () => trocar('fixo') }, { label: 'Voltar painéis para o lugar inicial', click: () => ipcMain.emit('posicoes') }, { type: 'separator' }, { label: 'Fechar o Kinho HUD', click: () => app.quit() }]));

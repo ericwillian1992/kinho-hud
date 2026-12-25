@@ -1016,6 +1016,8 @@ struct Inner {
     /// record, so they never show under the character before.
     kinah_today: Option<(u64, i64)>,
     abyss_points: Option<(u64, u64, i64)>,
+    /// Kinho HUD: your combat power as last stated, even before your name is known.
+    own_power_now: Option<i64>,
     login_kinah: Option<(u64, i64)>,
     login_abyss_points: Option<(u64, u64, i64)>,
     /// Combat power (`56 36`) that came with a login (`LOGIN_POWER_MS` after
@@ -1205,6 +1207,7 @@ impl DataStorage {
                 craft_counts: Default::default(),
                 kinah_today: None,
                 abyss_points: None,
+                own_power_now: None,
                 login_kinah: None,
                 login_abyss_points: None,
                 login_combat_power: None,
@@ -2186,7 +2189,15 @@ impl DataStorage {
 
     /// Your combat power as the self record states it.
     pub fn note_self_combat_power(&self, name: &str, combat_power: i64) {
-        self.inner.write().self_combat_power = Some((name.to_string(), combat_power));
+        let mut inner = self.inner.write();
+        inner.own_power_now = Some(combat_power);
+        inner.self_combat_power = Some((name.to_string(), combat_power));
+    }
+
+    /// Kinho HUD: `56 36` is always about you, so it holds with no name yet
+    /// (an app opened after the login).
+    pub fn own_power_now(&self) -> Option<i64> {
+        self.inner.read().own_power_now.filter(|&c| c > 0)
     }
 
     /// Your own combat power as the game stated it for the character you
@@ -2220,6 +2231,7 @@ impl DataStorage {
     pub fn note_own_combat_power(&self, combat_power: i64) {
         let name = {
             let mut inner = self.inner.write();
+            inner.own_power_now = Some(combat_power);
             // A login's (right behind its Abyss Points): the character being
             // logged into, whose self record has not come yet. Booked to the
             // one still named, a switch gave the last character the next
@@ -6965,6 +6977,15 @@ mod tests {
         assert_eq!(s.fight_server_id(), 2014, "a value no server has is not taken");
         s.note_self_server(0);
         assert_eq!(s.fight_server_id(), 1014, "a tutorial character's record forgets it");
+    }
+
+    #[test]
+    fn own_power_is_kept_before_the_name_is_known() {
+        let s = DataStorage::new();
+        s.note_own_combat_power(219_500);
+        assert_eq!((s.own_combat_power(), s.own_power_now()), (None, Some(219_500)));
+        s.note_own_combat_power(221_040);
+        assert_eq!(s.own_power_now(), Some(221_040));
     }
 
     #[test]

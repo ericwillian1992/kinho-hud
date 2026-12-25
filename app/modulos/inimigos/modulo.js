@@ -25,7 +25,7 @@ module.exports = {
     { id: 'nome', nome: 'Nome do alvo (opcional)', tipo: 'texto', dica: 'O nome acima da barra de vida, no topo.' },
   ],
   opcoes: [
-    { id: 'meupower', nome: 'Meu Power', tipo: 'numero', padrao: 219500, dica: 'Usado só até o app descobrir o seu Power pelo jogo.' },
+    { id: 'meupower', nome: 'Meu Power', tipo: 'numero', padrao: 219500, dica: 'Atualiza sozinho quando o seu Power muda ou quando você troca de mapa.' },
     { id: 'linhas', nome: 'Últimos inimigos na lista', tipo: 'numero', padrao: 4 },
   ],
   acoes: [{ id: 'limpar', nome: 'Limpar lista' }],
