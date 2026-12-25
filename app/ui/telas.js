@@ -11,11 +11,11 @@ const GLIFO = { arma: G('M20 3l-9.5 9.5 1.5 1.5L21.5 4.5V3zM8.5 11l4.5 4.5-1.5 1
 const TELAS = {
   eventos: e => ({ html: e.lista.slice(0, e.linhas).map(x => `<div class="l"><span>${esc(x.nome)}</span>${x.ativo ? `<span class="n g">aberto ${tempo(x.ativo)}</span>` : `<span class="n ${x.falta < 600 ? 'o' : ''}">${tempo(x.falta)}</span>`}</div>`).join('') }),
   contador: e => {
-    const [pa, k] = e.itens, bl = (c, ic, hora, tot, x) => `<div style="--c:${c}"><b>${GLIFO[ic]}${hora}</b><small>${tot} ${x}</small></div>`, h = (v, f) => v == null ? '–' : f(v) + '/h', nd = e.dourados.reduce((s, x) => s + x.n, 0);
-    const fila = (nome, cor, l) => `<div class="fl"><span style="color:${cor}">${nome}</span><div>${l.slice(0, 16).map(x => `<span class="it" title="${esc(x.nome)}" style="--c:${RARO[x.cor]}">${GLIFO[x.tipo]}<b>${x.n > 9999 ? curto(x.n) : x.n}</b></span>`).join('') || '<small>nada ainda</small>'}</div></div>`;
+    const [pa, k] = e.itens, bl = (c, ic, hora, tot, x) => `<div style="--c:${c}"><b>${ic.startsWith('<') ? ic : GLIFO[ic]}${hora}</b><small>${tot} ${x}</small></div>`, h = (v, f) => v == null ? '–' : f(v) + '/h', nd = e.dourados.reduce((s, x) => s + x.n, 0);
+    const fila = (nome, cor, l) => `<div class="fl"><span style="color:${cor}">${nome}</span><div>${l.slice(0, 14).map(x => `<span class="it" title="${esc(x.nome)}" style="--c:${RARO[x.cor]}">${x.img ? `<img src="${esc(x.img)}" alt="">` : GLIFO[x.tipo]}<b>${x.n > 9999 ? curto(x.n) : x.n}${x.mais ? '+' : ''}</b></span>`).join('') || '<small>nada ainda</small>'}</div></div>`;
     return { info: e.rodando ? tempo(e.segundos) : e.segundos ? tempo(e.segundos) + ', parado' : 'parado', html:
-      `<div class="tres3">${bl('#f0a93a', 'arma', h(e.douradosHora, v => v.toFixed(1).replace('.', ',')), nd, nd === 1 ? 'dourado' : 'dourados')}${bl('#dfe6ee', 'caveira', h(e.abatesHora, curto), fmt.format(e.abates), 'abates')}${bl('#ff8a4a', 'moeda', h(k.hora, curto), '+' + curto(k.ganho), 'Kinah')}</div>` +
-      fila('DOURADOS', '#f0a93a', e.dourados) + (e.ultimo ? `<div class="ult">Último: ${esc(e.ultimo)}</div>` : '') + fila('REFINO', '#b39bff', e.refino) +
+      `<div class="tres3">${bl('#f0a93a', 'arma', h(e.douradosHora, v => v.toFixed(1).replace('.', ',')), nd, nd === 1 ? 'dourado' : 'dourados')}${bl('#dfe6ee', 'caveira', h(e.abatesHora, curto), fmt.format(e.abates), 'abates')}${bl('#ff8a4a', e.kinahImg ? `<img src="${esc(e.kinahImg)}" alt="">` : 'moeda', h(k.hora, curto), '+' + curto(k.ganho), 'Kinah')}</div>` +
+      (e.ultimo ? `<div class="ult">Último: <b style="color:${RARO[e.ultimo.cor]}">${esc(e.ultimo.nome)}</b> ×${fmt.format(e.ultimo.n)}</div>` : '') + fila('DOURADOS', '#f0a93a', e.dourados) + fila('REFINO', '#b39bff', e.refino) + (e.outros?.length ? fila('ITENS', '#a9b4c0', e.outros) : '') +
       `<div class="fl"><span style="color:var(--ciano)">PONTOS</span><div class="pt">${pa.configurado ? `Abismo <b class="g">+${fmt.format(pa.ganho)}</b>${pa.hora ? `<small>${curto(pa.hora)}/h</small>` : ''}` : '<small>esperando o jogo informar</small>'}</div></div>` };
   },
   inimigos: e => {

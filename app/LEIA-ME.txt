@@ -23,6 +23,8 @@ O resto do painel deixa o clique passar para o jogo.
 ABISMO
 Ctrl+Shift+F9 comeca e para a contagem. Mostra Kinah (vinculado e comum), abates, Pontos de Abismo, itens dourados e de refino.
 So conta o que entra na sua mochila depois que voce comeca. Gastar Kinah nao desconta.
+As imagens dos itens vem do site oficial do jogo: o app baixa cada uma na primeira vez que o item cai e guarda no PC.
+Um + depois do numero (51+) quer dizer que o jogo nao disse quantos vieram na primeira vez.
 
 SKILLS E BUFFS
 Em Skills, escolha para cada uma: Barra (ficam juntas) ou Solta (painel proprio, para arrastar para onde quiser).
@@ -34,7 +36,7 @@ Se alguem da PT faltar, troque de mapa com o app aberto.
 
 COMO FUNCIONA
 O motor (motor\kinho-motor.exe) le uma copia do trafego do jogo que chega no seu computador.
-Ele nao le a memoria do jogo, nao mexe nos arquivos, nao envia nada e nao guarda os dados da rede. O app so usa a internet para procurar e baixar atualizacoes.
+Ele nao le a memoria do jogo, nao mexe nos arquivos, nao envia nada e nao guarda os dados da rede. O app so usa a internet para baixar atualizacoes e as imagens dos itens.
 
 COSTAS E NUMEROS
 Verde = o golpe pegou de costas. Vermelho = pegou de frente. A marca aparece depois do golpe.

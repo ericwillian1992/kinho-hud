@@ -1,6 +1,6 @@
 const { shell, app, BrowserWindow, ipcMain, screen, globalShortcut, Tray, Menu, nativeImage, desktopCapturer, session, Notification, net } = require('electron');
 const fs = require('fs'), path = require('path');
-const leitor = require('./lib/leitor'), criarMotor = require('./lib/motor'), atualizacao = require('./lib/atualizar');
+const leitor = require('./lib/leitor'), criarMotor = require('./lib/motor'), criarIcones = require('./lib/icones'), atualizacao = require('./lib/atualizar');
 if (!app.requestSingleInstanceLock()) app.quit();
 
 // ---------- modulos: cada pasta em /modulos vira uma funcao do app
@@ -235,7 +235,9 @@ app.whenReady().then(() => {
   session.defaultSession.setDisplayMediaRequestHandler(async (_, cb) => {
     try { const s = await desktopCapturer.getSources({ types: ['screen'] }); cb({ video: s.find(x => x.display_id === String(tela().id)) || s[0] }); } catch { cb({}); }
   });
+  const imagem = criarIcones({ pasta: path.join(app.getPath('userData'), 'imagens'), buscar: (u, o) => net.fetch(u, o), aoChegar: () => mandar() });
   for (const m of MODS) vivos[m.id] = m.criar({
+    imagem,
     motor: () => motor?.situacao(), opcoes: () => cfg.mod[m.id].opcoes, meuPower: () => +cfg.mod.inimigos?.opcoes.meupower || null, salvar, refazer: () => { acertar(true); mandar(); }, mudou: () => { mudou.t ||= setTimeout(() => { mudou.t = 0; const p = pacote(); for (const [id, j] of Object.entries(jan)) if (id.split(':')[0] === m.id && !j.isDestroyed()) j.webContents.send('estado', p); }, 40); }, temRegiao: r => !!cfg.mod[m.id].regioes[r], avisar, enviar: x => { const j = jan[m.id]; if (j && !j.isDestroyed()) j.webContents.send('evento', x); },
     historico: x => { const h = json(HIST(), []); h.unshift({ modulo: m.id, ...x }); fs.writeFileSync(HIST(), JSON.stringify(h.slice(0, 500), null, 1)); painel?.webContents.send('historico', h.slice(0, 500)); },
   });
