@@ -27,6 +27,9 @@ oD.quem = 'todos'; passa(D, 500, eu(60), ami(10), fora(700)); a.equal(D.estado()
   for (let t = ini; t <= ini + 90000; t += 250) { dano += 31500; fim = t; while (lido < t + 250) { L2.ler([{ id: 1, eu: true, dano, ult: fim }], v, 0, lido, 15); if (lido - ini > 20000) pior = Math.max(pior, Math.abs(L2.j.eu.dano / L2.duracao() * 1000 / 126000 - 1)); lido += 170 + (lido % 90); } }
   a.equal(L2.duracao(), 90000); a.equal(L2.j.eu.dano, dano); a.ok(pior < .015, 'oscilou ' + pior); a.equal(L2.relogio(ini + 91000), 91000); a.equal(L2.relogio(ini + 99000), 90000);
 }
+{ const L3 = new (require('./modulos/dps/modulo')._teste.Luta)(); L3.ini = 1e6; L3.fim = 1e6 + 60000; const m = (mortes, ult = 1e6) => L3.mortes({ mortes, ult }); // mortes: so as desta luta
+a.deepEqual(m([[1e6 - 5000, null], [1e6 + 5000, 1e6 + 9000], [1e6 + 30000, null]]), { mortes: 2, caido: true }); a.deepEqual(m([[1e6 + 5000, 1e6 + 9000]]), { mortes: 1, caido: false });
+a.equal(m([[1e6 + 5000, null]], 1e6 + 9000).caido, true); a.equal(m([[1e6 + 5000, null]], 1e6 + 20000).caido, false); a.deepEqual(m(undefined), { mortes: 0, caido: false }); }
 Date.now = agora0;
 const I = require('./modulos/inimigos/modulo').criar(ctx({ meupower: 1, linhas: 4 })); I.aoMotor(base); I.aoMotor(base); I.aoMotor({ ...base, alvo: { ...base.alvo, nome: 'Amigo', lado: 'ally' } }); a.equal(I.estado().lista.length, 1); a.equal(I.estado().alvo, null); a.equal(I.estado().eu, 219500);
 const Co = require('./modulos/contador/modulo').criar(ctx({ auto: true, mapas: '' })); Co.aoMotor(base); Co.acao('alternar'); Co.aoMotor(base); Co.aoMotor({ ...base, pa: 4105, kinah: 90 }); Co.aoMotor({ ...base, pa: 4105, kinah: 190 }); a.deepEqual(Co.estado().itens.map(x => x.ganho), [105, 100]);

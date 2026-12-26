@@ -14,14 +14,16 @@ class Luta {
     this.fim = Math.max(this.fim, ult);
     for (const [x, d, t] of g) { const k = x.eu ? 'eu' : x.id; this.rec.push([t, k, d]); this.j[k] = { ...x, dano: (this.j[k]?.dano || 0) + d }; }
   }
-  // DPS dos ultimos 10 segundos.
-  jaja(agora) { this.rec = this.rec.filter(r => agora - r[0] < 10000); const s = Math.min(10000, Math.max(1000, agora - this.ini)) / 1000, o = {}; for (const [, k, d] of this.rec) o[k] = (o[k] || 0) + d / s; return o; }
+  // DPS dos ultimos 5 segundos.
+  jaja(agora) { this.rec = this.rec.filter(r => agora - r[0] < 5000); const s = Math.min(5000, Math.max(1000, agora - this.ini)) / 1000, o = {}; for (const [, k, d] of this.rec) o[k] = (o[k] || 0) + d / s; return o; }
+  // Mortes desta luta e se a pessoa ainda esta no chao. Quem voltou a bater ja levantou.
+  mortes(x) { const l = (x.mortes || []).filter(m => m[0] >= this.ini - 1000 && m[0] <= this.fim + 15000), u = l.at(-1); return { mortes: l.length, caido: !!u && !u[1] && !(x.ult > u[0] + 10000) }; }
   viva(agora) { return this.ini !== null && agora - this.fim < 3000; }
   duracao() { return this.ini === null ? 0 : Math.max(1000, this.fim - this.ini); } // para o DPS: nao cai entre um golpe e outro
   relogio(agora) { return this.ini === null ? 0 : (this.viva(agora) ? agora : this.fim) - this.ini; }
 }
 module.exports = {
-  id: 'dps', nome: 'DPS', descricao: 'DPS, dano total e Power, seu e do grupo.', usaMotor: true, tamanho: [470, 250], regioes: [],
+  id: 'dps', nome: 'DPS', descricao: 'DPS, dano total e Power, seu e do grupo.', usaMotor: true, tamanho: [500, 250], regioes: [],
   opcoes: [
     { id: 'quem', nome: 'Quem aparece', tipo: 'escolha', valores: [['pt', 'Eu e minha PT'], ['eu', 'Só eu'], ['todos', 'Todos por perto']], padrao: 'pt', dica: 'O jogo manda a lista da PT quando ela muda ou quando você troca de mapa. Abra o app antes disso.' },
     { id: 'modo', nome: 'O que contar', tipo: 'escolha', valores: [['allTargets', 'Todos os alvos'], ['bossTargets', 'Só chefes'], ['lastHitByMe', 'Último alvo que eu bati'], ['trainTargets', 'Boneco de treino']], padrao: 'allTargets', reiniciaMotor: true },
@@ -30,20 +32,20 @@ module.exports = {
   ],
   acoes: [{ id: 'zerar', nome: 'Zerar' }],
   criar(ctx) {
-    let quem = null, estava = false, chefe = null; const L = new Luta();
+    let quem = null, estava = false, caiu = '', chefe = null; const L = new Luta();
     return {
       aoMotor(x) {
         const o = ctx.opcoes(), agora = Date.now();
         const vale = j => j.eu || o.quem === 'todos' || (o.quem === 'pt' && j.pt), l = x.luta.jogadores.filter(vale);
         if ((chefe = x.chefe || null, quem !== o.quem)) { quem = o.quem; L.zerar(); }
         L.ler(x.luta.jogadores, vale, x.luta.alvoId || 0, agora, Math.max(3, +o.pausa || 15));
-        for (const j of l) { const k = j.eu ? 'eu' : j.id; if (L.j[k]) Object.assign(L.j[k], { nome: j.nome, classe: j.classe, power: j.power }); } // nome que chega depois
-        const viva = L.viva(agora); if (viva || estava) ctx.mudou?.(); estava = viva;
+        for (const j of l) { const k = j.eu ? 'eu' : j.id; if (L.j[k]) Object.assign(L.j[k], { nome: j.nome, classe: j.classe, power: j.power, ult: j.ult, mortes: j.mortes }); } // nome que chega depois
+        const viva = L.viva(agora); const mt = l.map(j => j.mortes?.length + '.' + !!j.mortes?.at(-1)?.[1]).join(); if (viva || estava || mt !== caiu) ctx.mudou?.(); caiu = mt; estava = viva;
       },
       acao() { L.zerar(); },
       estado() {
         const t = L.duracao(), viva = L.viva(Date.now()), ja = L.jaja(Date.now()), l = Object.values(L.j), tot = l.reduce((s, x) => s + x.dano, 0), o = ctx.opcoes();
-        let r = l.map(x => ({ ...x, dps: Math.round(x.dano / t * 1000), agora: Math.round(ja[x.eu ? 'eu' : x.id] || 0), nome: x.nome && !/^\d+$/.test(x.nome) ? x.nome : x.eu ? 'Você' : x.classe || 'Jogador', power: (x.eu && ctx.meuPower()) || x.power, parte: tot ? x.dano / tot : 0 })).sort((a, b) => b.dano - a.dano).map((x, i) => ({ ...x, lugar: i + 1 }));
+        let r = l.map(x => ({ ...x, ...L.mortes(x), dps: Math.round(x.dano / t * 1000), agora: Math.round(ja[x.eu ? 'eu' : x.id] || 0), nome: x.nome && !/^\d+$/.test(x.nome) ? x.nome : x.eu ? 'Você' : x.classe || 'Jogador', power: (x.eu && ctx.meuPower()) || x.power, parte: tot ? x.dano / tot : 0 })).sort((a, b) => b.dano - a.dano).map((x, i) => ({ ...x, lugar: i + 1 }));
         const n = Math.max(1, +o.linhas), eu = r.findIndex(x => x.eu); if (eu >= n) r.splice(n - 1, 0, r.splice(eu, 1)[0]); // voce sempre aparece
         return { lista: r.slice(0, n), total: tot, dps: Math.round(tot / t * 1000) || 0, chefe, viva, tempo: Math.floor(L.relogio(Date.now()) / 1000), motor: ctx.motor() };
       },

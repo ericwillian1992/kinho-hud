@@ -75,10 +75,13 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
     let mut alvo = Value::Null;
     let mut npcap = false;
     let mut volta = 0u32;
+    let mut olhou: Option<std::time::Instant> = None;
+    let mut janela = None;
     let mut jogo = false;
     let mut mouse = true;
     loop {
-        if volta % 25 == 0 {
+        if olhou.is_none_or(|t| t.elapsed().as_secs() >= 5) {
+            olhou = Some(std::time::Instant::now());
             // O Npcap pode ser instalado com o app aberto.
             npcap = platform::pcap::library_available();
             if npcap && !cap.is_running() {
@@ -89,6 +92,7 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms()}}));
         }
         volta = volta.wrapping_add(1);
+        let conta = std::time::Instant::now();
         let agora = clock::now_ms();
         if let Some((s, e)) = arm.target_since(seq) {
             seq = s;
@@ -99,18 +103,17 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
                 Value::Null
             };
         }
-        let conta = std::time::Instant::now();
         let d = calc.get_dps();
         let ult = arm.last_hits();
-        // Cinco leituras por segundo; menos se a conta pesar (muitos alvos no Abismo).
-        let passos = if conta.elapsed().as_millis() > 40 { 8 } else { 2 };
+        // Quem morreu nos ultimos 15 minutos: (id, nome, quando, quando levantou).
+        let mortes: Vec<(i32, String, i64, Option<i64>)> = arm.deaths_between(agora - 900_000, agora + 1000).into_iter().map(|(i, t, r)| (i, arm.get_nickname(i).unwrap_or_default(), t, r)).collect();
         let eu = arm.local_player_id();
         let pt = arm.fight_roster();
         let meu = arm.own_power_now().or_else(|| arm.local_profile().combat_power);
         let jogadores: Vec<Value> = d.map.iter().filter(|(_, p)| !p.is_others && p.amount > 0.0).map(|(id, p)| {
             let sou = Some(i64::from(*id)) == eu;
             let power = if sou { meu } else { None }.or((p.combat_power > 0).then_some(p.combat_power));
-            json!({"id": id, "nome": p.nickname, "classe": p.job, "power": power, "gs": (p.gear_score > 0).then_some(p.gear_score), "dps": p.dps.round(), "dano": p.amount.round(), "ult": ult.get(id), "eu": sou, "pt": pt.contains_key(p.nickname.trim())})
+            json!({"id": id, "nome": p.nickname, "classe": p.job, "power": power, "gs": (p.gear_score > 0).then_some(p.gear_score), "dps": p.dps.round(), "dano": p.amount.round(), "ult": ult.get(id), "mortes": mortes.iter().filter(|m| m.0 == *id || Some(i64::from(m.0)) == eu && sou || (!m.1.is_empty() && m.1.trim() == p.nickname.trim())).map(|m| json!([m.2, m.3])).collect::<Vec<_>>(), "eu": sou, "pt": pt.contains_key(p.nickname.trim())})
         }).collect();
         // O chefe que voces estao batendo, com a vida que o jogo informa.
         let chefe = d.detail_target_ids.iter().rev().find_map(|&t| {
@@ -130,7 +133,9 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             niveis = s;
             escrever(&json!({"rec": [{"t": "niveis", "l": k.levels.iter().map(|l| json!([l.skill, l.level])).collect::<Vec<_>>()}]}));
         }
-        let janela = if jogo { platform::window_detector::game_client_rect() } else { None };
+        if volta % 3 == 1 || !jogo {
+            janela = if jogo { platform::window_detector::game_client_rect() } else { None };
+        }
         escrever(&json!({
             "janela": janela.filter(|j| !j.1).map(|j| j.0), "minimizado": janela.is_some_and(|j| j.1),
             "tamanhoPt": pt.len(), "npcap": npcap, "capturando": cap.is_running(), "jogo": jogo, "conectado": porta.current_port().is_some(),
@@ -140,9 +145,12 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             // Totais do jogo: pontos da semana e Kinah ganho no dia. O app mede a diferenca desde a entrada.
             "pa": arm.abyss_points_at(agora).map(|p| p.0), "paLimite": arm.abyss_points_at(agora).map(|p| p.1), "kinah": arm.kinah_today_at(agora),
         }));
+        // Dez leituras por segundo; menos se a conta pesar (muitos alvos no Abismo),
+        // para o motor nunca passar de um quinto de um nucleo.
+        let passos = (conta.elapsed().as_millis() as u32 * 5 / 50).clamp(2, 16);
         // Os seus golpes ja dados, em lotes curtos, para as marcas de costas e frente.
         for _ in 0..passos {
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            tokio::time::sleep(Duration::from_millis(50)).await;
             // O mouse solto (menu, Alt) libera os paineis para arrastar; jogando, eles nao atrapalham.
             let solto = platform::window_detector::cursor_shown().unwrap_or(true);
             if solto != mouse {
@@ -217,6 +225,8 @@ mod simulacao {
                 arm.append_damage(p);
                 if n % 12 == 0 { pa += 105; k += 8_400; arm.set_abyss_points(pa, 60_000, t); arm.set_kinah_today(k, t, false); }
                 if n == 6 { arm.note_target(900); }
+                // Mellina cai e levanta; Sintheus cai e fica no chao.
+                match n { 0 => for i in 101..105 { arm.note_hp(i, 20_000) }, 8 => arm.note_hp(102, 0), 13 => arm.note_hp(102, 9_000), 15 => arm.note_hp(104, 0), _ => {} }
                 // As suas skills e buffs, com os bytes que o jogo manda.
                 let quadro = |corpo: Vec<u8>| { let mut q = vec![(corpo.len() + 4) as u8]; q.extend(corpo); q };
                 let usos = [13_350_050u32, 13_300_050, 13_130_050, 13_070_000, 13_260_000, 13_310_000];

@@ -19,13 +19,28 @@ function remendar(raiz, html) {
     A.slice(B.length).forEach(n => n.remove());
   })(raiz, t.content);
 }
+// No DPS os numeros correm ate o valor novo, em vez de pular. Um valor que diminuiu muito (luta nova) troca na hora.
+const CORRE = ['dano', 'agora', 'dps']; let meta = null, visto = null, quando = 0, rodando = false;
+function correr(e) {
+  const antes = visto; meta = e; visto = { ...e, lista: e.lista.map(x => { const a = antes?.lista.find(y => y.id === x.id && y.eu === x.eu); return a && x.dano >= a.dano ? { ...x, ...Object.fromEntries(CORRE.map(k => [k, a[k]])) } : { ...x }; }) };
+  if (antes && e.total >= antes.total) { visto.total = antes.total; visto.dps = antes.dps; }
+  if (!rodando) { rodando = true; quando = performance.now(); requestAnimationFrame(quadroDps); }
+}
+function quadroDps(t) {
+  const dt = t - quando; if (dt < 30) { requestAnimationFrame(quadroDps); return; } quando = t; // ate 30 quadros por segundo
+  const f = 1 - Math.exp(-Math.min(dt, 200) / 55); let falta = false;
+  const anda = (o, m, k) => { const d = m[k] - o[k]; if (Math.abs(d) < Math.max(1, Math.abs(m[k]) * .0002)) o[k] = m[k]; else { o[k] += d * f; falta = true; } };
+  meta.lista.forEach((m, i) => { for (const k of CORRE) anda(visto.lista[i], m, k); }); anda(visto, meta, 'total'); anda(visto, meta, 'dps');
+  desenhar(visto); if (falta) requestAnimationFrame(quadroDps); else rodando = false;
+}
+function desenhar(e) { const r = TELAS[id](e); $('info').textContent = r.info || ''; remendar($('c'), r.html); hud.enviar('altura', id, $('w').offsetHeight + 8); }
 function pintar(p) {
   document.documentElement.style.setProperty('--op', p.opacidade / 100); if (!pego) zoom(p.zoom[idJ]);
   const e = p.mods.find(m => m.id === id)?.estado; if (!e) return;
   if (id === 'skills' && !e.erro) { if (e.itens) Sk?.estado(e); return; }
   if (e.erro || !TELAS[id]) { $('c').innerHTML = marcar(esc(e.erro || 'Módulo sem tela')); return; }
   if (id === 'golpes' || id === 'eventos' && !e.lista) return;
-  const r = TELAS[id](e); $('info').textContent = r.info || ''; remendar($('c'), r.html); hud.enviar('altura', id, $('w').offsetHeight + 8);
+  if (id === 'dps' && e.lista.length) correr(e); else { visto = null; if (meta) meta = { ...e, lista: [], total: 0, dps: 0 }, visto = { ...meta, lista: [] }; desenhar(e); }
 }
 // arrastar pela barra do nome, mudar o tamanho pelo canto
 let pego = false; const larga = () => { if (pego) { pego = false; hud.enviar('solta'); } };

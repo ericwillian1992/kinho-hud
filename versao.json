@@ -1,8 +1,9 @@
 {
- "versao": "0.9.0",
+ "versao": "0.9.1",
  "novidades": [
-  "Aba OBS: um link para cada painel, com fundo transparente",
-  "Escolha o que aparece na live, mesmo com o painel desligado no jogo"
+  "DPS mais rápido: o dobro de leituras e números correndo na tela",
+  "Mortes de cada um da PT no painel de DPS, e o nome riscado de quem está no chão",
+  "A coluna Agora mostra os últimos 5 segundos"
  ],
  "arquivos": {
   "LEIA-ME.txt": "95ee9dfb4ad16493cadebc8c36ebf21cba1d8ff1314d7f632c552647fc7a56b7",
@@ -20,7 +21,7 @@
   "main.js": "d548dc226147abc37d2586a59f9f2396e9c1f876a8163572e98c7a45d61023e1",
   "modulos/contador/modulo.js": "7403b4f36355108eadcb4ca940e87b41442a7fccde07ffeba9b84fe3fd5302ec",
   "modulos/costas/modulo.js": "6dc76ea021200dce76870dab5b0b49f57a101af4403f0680a189ab337ee8592f",
-  "modulos/dps/modulo.js": "0983312cdf5273f96a89ae998d6251a163f45a4df5b5f0c8898442fb5f0f0bf1",
+  "modulos/dps/modulo.js": "599ea3312dedc795fad5046fd7858762809f956b4350c6afb3babcafb5b6eb37",
   "modulos/eventos/modulo.js": "8caa838ce643b0f6c9ddbc3b0d300a1cb2accc12d453ab210ea88ba154354ede",
   "modulos/golpes/modulo.js": "d5927d3e35710411d0bc86febf1b9b6e0850d14c1f4de4399c6528de4fb33615",
   "modulos/inimigos/modulo.js": "6d5638e3fea535e6bc3ad8b452a4e57e6185bc22180923ca90c2e5fd3515a5ab",
@@ -31,11 +32,11 @@
   "motor/dados/i18n/npcs/pt.json": "b089d134d0e851de828b0826edda181a0b062757df7cca5921c481a6f0e8fa27",
   "motor/dados/i18n/skills/en.json": "57d244905cb5556ce09960725ad66e09c42dcdf24d59b463ffbafb2a92a53aa7",
   "motor/dados/i18n/skills/pt.json": "cb528486e9fee4e01f2b95b92ad4fbf5009872988fcd8c18c2b4e6c45edace7e",
-  "motor/kinho-motor.exe": "86dc213a494994f4202714cadbcd6aab0e4610229dcd43fee497a697a04e6996",
-  "package.json": "09e2f373e0b393bcdca1687efccd945a799c49cd4fe6b97c2e509b33720a5d74",
+  "motor/kinho-motor.exe": "85b1a806ef2c793ccbd94734b4dd776b656e16ed4d53a3a8bc9e10209485fb6c",
+  "package.json": "7743f863d07e4efc95c16340eaaafbd8aadbeb62ca9ea451bd3f9ceb0f7f3d3e",
   "preload.js": "dc428cc7abc95101b4e617a94e19d468c9bb30bc60c7d682ee6ae5838afb0be1",
   "publicar.py": "b83c493213a2aee169df435b0f53b82bde0437d008b2c0b0aba8556d692158b3",
-  "teste.js": "e80c3cfb0a7b4ce469d538da2401eed0f6bb813902ae9a1674d05c6ada51634b",
+  "teste.js": "29a7b670ff50810bb701625f7ec4415ca2aac36cbe92d722aaa896fd8b5cf3e1",
   "ui/barlow-condensed-latin-500-normal.woff2": "460f141ec8f6c9a1516bfd2bd9fe71656246d7a9d04a0955faf53158d8970c4c",
   "ui/barlow-condensed-latin-600-normal.woff2": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66",
   "ui/barlow-condensed-latin-700-normal.woff2": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8",
@@ -53,7 +54,7 @@
   "ui/classes/gladiador.png": "bd4156bf55362459102c4d32fa14bd4e704d5d08d5fcdef0d9d7dadbbf56b2c0",
   "ui/classes/lutador.png": "b672949e0fbd251eadf42d69aa358449df1648e22d1bde0ef21e0815d0aa04b0",
   "ui/classes/templario.png": "0c905cfe634540aeab34d41f14c3135af9a3e273810686c82ce3a56047b4d57a",
-  "ui/comum.css": "1d88ee08312ca267159502eb5e1eaf0a018fdad7f21fdd3ab4e765853f844816",
+  "ui/comum.css": "fd9f6a41eea41144e3ad11e58fd8634a2ed972d795d29145585f126e0e1f3a1d",
   "ui/icone.ico": "a7a44b2add961f93f6701ebf09d1a1fa72db6af1a705a1ff9c963449be048c91",
   "ui/icone.png": "35a347f43533a0baeddb70205ab39123383ca64eb8ca652d729e00223fc2f3c8",
   "ui/menu.css": "04bd401eab6f6d986da0db123031b436858ff601dfdc67ff70a5cc4a3e5f70db",
@@ -66,9 +67,9 @@
   "ui/painel.js": "d3d1d264f0d0b41f37f4efbe56e8191e61071d5de3649b2bc4d640985b570c4a",
   "ui/preparo.js": "0a89b281dcbf0fe84b7f56c428fadd7a825d243abe0d5776ca69846fdf948eef",
   "ui/skills.js": "37d8439c2e70196851d6d27c3ee02bcbb3aa7eb8cbf52f3305fed99a59e227c1",
-  "ui/telas.js": "1ae52d3a2a466a6cc054fdbe102a4263b0f2214bf58a2ff8e5236a7c51127142",
+  "ui/telas.js": "785facce6d422c0bc6d3295cd20752a0be28bec66b81bf3169acf9a8833fd18d",
   "ui/widget.css": "1b2f25ebb6ad41b2c9240b39d15aa1b1082b4ba6463d6cbe3cc86abd1bc0ee74",
   "ui/widget.html": "85da1c2fdf1a42f59939eb3ca9b8d9f6ea0d03a05bd9352036c31b95d39eadb1",
-  "ui/widget.js": "82dce1f2f76e4d4a8cadc53646baed9235cf9e917cd1f84b1fcf0f54715683e0"
+  "ui/widget.js": "0b3bfc45e0dc2a792fa41f31d04244e402c3e09a00f273f3aa3326c520521f0e"
  }
 }
