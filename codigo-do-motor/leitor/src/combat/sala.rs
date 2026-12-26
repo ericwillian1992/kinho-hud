@@ -86,6 +86,14 @@ impl Sala {
         }
     }
 
+    /// A short packet of the party with a candidate's id and no name, a while
+    /// after they asked: their request was answered or taken back.
+    pub fn respondido(&mut self, em: i64, corpo: &[u8]) {
+        if corpo.len() <= 40 {
+            self.candidatos.retain(|c| c.ficha.dbid == 0 || em - c.em < 1000 || !corpo.windows(8).any(|w| w == c.ficha.dbid.to_le_bytes()));
+        }
+    }
+
     pub fn contar(&mut self, em: i64, tipo: [u8; 2], tamanho: usize) {
         if self.tipos.len() < 400 || self.tipos.contains_key(&tipo) {
             let t = self.tipos.entry(tipo).or_insert((0, tamanho, tamanho, em));

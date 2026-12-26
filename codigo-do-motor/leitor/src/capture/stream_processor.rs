@@ -586,6 +586,7 @@ impl StreamProcessor {
         sala.contar(em, [corpo[0], corpo[1]], packet.len());
         if !(12..=8192).contains(&corpo.len()) {
             if corpo[1] == 0x97 {
+                sala.respondido(em, corpo);
                 sala.guardar(em, packet, 400);
             }
             return;
@@ -608,12 +609,17 @@ impl StreamProcessor {
         // Many at once is a list of rooms to join, not requests for yours.
         if cita && fichas.len() <= if grupo { 12 } else { 3 } {
             for (nome, ficha) in &fichas {
-                sala.pediu(nome.clone(), ficha.clone(), em);
+                let mut ficha = ficha.clone();
+                self.data_storage.complete_from_seen(nome, &mut ficha);
+                sala.pediu(nome.clone(), ficha, em);
             }
         }
         // Spawns and fights (`xx 36`, `xx 38`) name everyone around you.
         let mundo = matches!(corpo[1], 0x36 | 0x38);
         if grupo {
+            if fichas.is_empty() {
+                sala.respondido(em, corpo);
+            }
             sala.guardar(em, packet, 400);
         } else if !mundo && (!fichas.is_empty() || (cita && has_name(&corpo[2..])) || !named_players(&corpo[2..]).is_empty()) {
             sala.guardar(em, packet, 160);
@@ -3540,10 +3546,45 @@ fn named_players(b: &[u8]) -> Vec<(String, crate::combat::data_storage::PartyMem
             (30_000..=2_000_000).contains(&v).then_some(v as i64)
         });
         let combat_power = match (powers.next(), powers.next()) { (Some(p), None) => p, _ => 0 };
-        out.push((nome, crate::combat::data_storage::PartyMember { server_id, dbid: dbid.unwrap_or(0), combat_power, ..Default::default() }));
+        let (job, level, gear_score) = class_level_gs(b, fim);
+        out.push((nome, crate::combat::data_storage::PartyMember { server_id, dbid: dbid.unwrap_or(0), combat_power, job, level, gear_score, ..Default::default() }));
         o = fim;
     }
     out
+}
+
+/// The class, level and gear score of a player named just before `fim`, each
+/// 0 or None when not told apart. The class is the u32 right after the name in
+/// every record known (rosters, spawns); else a class next to a level, as two
+/// u32 or two bytes. The gear score follows the level, or its own marker.
+fn class_level_gs(b: &[u8], fim: usize) -> (Option<crate::entity::job_class::JobClass>, i32, i32) {
+    use crate::entity::job_class::JobClass;
+    let rest = b.get(fim..).unwrap_or_default();
+    let u32_at = |i: usize| rest.get(i..i + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap()));
+    let perfil = crate::combat::death_recap::profile(rest);
+    let (mut job, mut level, mut gs) = (perfil.class, perfil.level.unwrap_or(0) as i32, perfil.gear_score.unwrap_or(0) as i32);
+    let nivel = |v: u32| (20..=60).contains(&v) && !(5..=36).contains(&v);
+    let par = (0..32).find_map(|i| {
+        let (x, y) = (u32_at(i)?, u32_at(i + 4)?);
+        if nivel(y) { JobClass::from_roster_class(x).map(|j| (j, y, i + 8)) } else if nivel(x) { JobClass::from_roster_class(y).map(|j| (j, x, i + 8)) } else { None }
+    }).or_else(|| (0..32).find_map(|i| {
+        let (x, y) = (u32::from(*rest.get(i)?), u32::from(*rest.get(i + 1)?));
+        if nivel(y) { JobClass::from_roster_class(x).map(|j| (j, y, i + 2)) } else if nivel(x) { JobClass::from_roster_class(y).map(|j| (j, x, i + 2)) } else { None }
+    }));
+    if job.is_none() {
+        job = par.map(|p| p.0);
+    }
+    if level == 0 {
+        // The level right after a class that follows the name.
+        let depois = u32_at(4).filter(|v| nivel(*v)).map(|v| (v, 8)).or(par.map(|p| (p.1, p.2)));
+        if let Some((v, em)) = depois {
+            level = v as i32;
+            if gs == 0 {
+                gs = u32_at(em).filter(|v| (500..=9_999).contains(v)).unwrap_or(0) as i32;
+            }
+        }
+    }
+    (job, level, gs)
 }
 
 fn has_name(b: &[u8]) -> bool {

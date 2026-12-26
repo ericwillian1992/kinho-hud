@@ -86,8 +86,10 @@ function verJanela(d) {
   const [x, y, width, height] = d.janela, r = { x, y, width, height }, n = process.platform === 'win32' ? screen.screenToDipRect(null, r) : r;
   if (!jogo || ['x', 'y', 'width', 'height'].some(k => jogo[k] !== n[k])) { jogo = n; arrumar(); }
 }
-ipcMain.on('altura', (ev, id, h) => {
+ipcMain.on('altura', (ev, id, h, larg) => {
   const m = MODS.find(x => x.id === id); if (!m || m.livre || !jan[id] || ev.sender !== jan[id].webContents) return;
+  // Se a pagina estiver com outro zoom (Ctrl e + mudam todas), a largura vista denuncia e a altura acompanha.
+  if (larg > 50) h = Math.ceil(h * Math.max(1, medida(m)[0] / (larg + 2)));
   if (h > (alturas[id] || 0) && h < 900) { alturas[id] = h; arrumar(); } // so cresce, para nao ficar pulando na luta
 });
 
@@ -148,7 +150,7 @@ function abrirWidget(m) {
   const j = jan[m.id] = new BrowserWindow({ x: Math.round(pos[0]), y: Math.round(pos[1]), width: largura(m), height: altura(m), frame: false, transparent: true, resizable: false, skipTaskbar: true, focusable: false, show: false, hasShadow: false, maximizable: false, fullscreenable: false, webPreferences: pre });
   j.setAlwaysOnTop(true, 'screen-saver'); j.setIgnoreMouseEvents(true); j.setContentProtection(cfg.ocultarGravacao);
   j.loadFile(m.menu ? 'ui/menu.html' : 'ui/widget.html', { query: { id: m.id } });
-  j.webContents.on('did-finish-load', () => { delete quadro[m.id]; });
+  j.webContents.on('did-finish-load', () => { j.webContents.setZoomLevel(0); delete quadro[m.id]; });
   j.once('ready-to-show', () => { if (mostrando(m.id)) j.showInactive(); });
   j.on('closed', () => { if (jan[m.id] === j) delete jan[m.id]; });
 }
@@ -168,7 +170,7 @@ function aplicar() {
 function abrirPainel() {
   if (painel) { painel.show(); painel.focus(); return; }
   painel = new BrowserWindow({ width: 1000, height: 760, minWidth: 760, minHeight: 520, title: 'Kinho HUD', backgroundColor: '#0d1117', autoHideMenuBar: true, icon: icone(), webPreferences: pre });
-  painel.loadFile('ui/painel.html'); painel.on('closed', () => { painel = null; });
+  painel.loadFile('ui/painel.html'); painel.removeMenu(); painel.on('closed', () => { painel = null; });
 }
 
 // ---------- leitura da tela

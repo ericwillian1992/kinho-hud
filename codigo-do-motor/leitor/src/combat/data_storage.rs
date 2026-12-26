@@ -689,6 +689,7 @@ pub struct DataStorage {
     own_hits: Mutex<Vec<OwnHit>>,
     /// Kinho HUD: the room of the party being formed (`combat::sala`).
     pub sala: Mutex<crate::combat::sala::Sala>,
+    seen_profiles: Mutex<HashMap<String, (Option<JobClass>, Option<u32>)>>,
     own_hits_wanted: AtomicBool,
     /// Buffs, debuffs and stats as the server reports them (see
     /// `capture::abnormal`). Recorded only, nothing reads it into a fight
@@ -1247,6 +1248,7 @@ impl DataStorage {
             on_any_damage: RwLock::new(None),
             own_hits: Mutex::new(Vec::new()),
             sala: Mutex::new(Default::default()),
+            seen_profiles: Mutex::new(HashMap::new()),
             own_hits_wanted: AtomicBool::new(false),
             abnormals: Mutex::new(AbnormalLog { timeline: abnormal::Timeline::default(), pruned_ms: NEVER_MS }),
             recent_casts: Mutex::new(VecDeque::with_capacity(RECENT_CASTS)),
@@ -3713,8 +3715,27 @@ impl DataStorage {
         inner.boss_map_seq += 1;
     }
 
+    /// Kinho HUD: the class and gear score a request to join leaves out, when
+    /// the player's own record has gone by.
+    pub fn complete_from_seen(&self, name: &str, m: &mut PartyMember) {
+        if let Some((job, gs)) = self.seen_profiles.lock().get(name.trim()) {
+            m.job = m.job.or(*job);
+            if m.gear_score == 0 {
+                m.gear_score = gs.unwrap_or(0) as i32;
+            }
+        }
+    }
+
     /// What another player's record says of them, kept for a death recap.
     pub fn note_player_profile(&self, id: i32, profile: death_recap::Profile) {
+        if let Some(name) = profile.name.as_deref() {
+            let mut seen = self.seen_profiles.lock();
+            if seen.len() > 3_000 {
+                seen.clear();
+            }
+            let e = seen.entry(name.trim().to_string()).or_default();
+            *e = (profile.class.or(e.0), profile.gear_score.or(e.1));
+        }
         self.death_recaps.lock().note_profile(id, profile);
     }
 

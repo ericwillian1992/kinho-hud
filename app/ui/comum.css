@@ -16,3 +16,4 @@
 .d .mo{text-align:center;font-weight:700;font-size:15px;color:#7f8b99}.d .mo.v{color:var(--verm)}.d .mo svg{width:14px;height:14px;display:block;margin:auto}.d.caido img{filter:grayscale(1) brightness(.6)}.d.caido .nome{color:var(--verm);text-decoration:line-through}.d.caido>i{opacity:.35}
 .d.s{grid-template-columns:22px minmax(0,1fr) 52px 64px 78px}.d.s .n{text-align:right}.d.s.cab span:nth-child(n+3){text-align:right}.d.s .nome small{color:#aeb9c6;font-weight:500;font-size:13px}.d.s .nome svg{width:14px;height:14px;color:var(--ouro);fill:var(--ouro);vertical-align:-1px;margin-right:4px}.st{text-align:right;font-size:14px;font-weight:600;color:#c0cad6;text-shadow:0 1px 2px #000}.cand{margin:7px 0 3px;padding-top:5px;border-top:1px solid #ffffff22;color:var(--fraco);font-size:14px}
 .d .st.g{color:var(--verde)}.d .st.o{color:var(--ouro)}
+.d .st.v{color:var(--verm)}

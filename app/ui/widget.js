@@ -34,13 +34,7 @@ function quadroDps(t) {
   meta.lista.forEach((m, i) => { for (const k of CORRE) anda(visto.lista[i], m, k); }); anda(visto, meta, 'total'); anda(visto, meta, 'dps');
   desenhar(visto); if (falta) requestAnimationFrame(quadroDps); else rodando = false;
 }
-function desenhar(e) { const r = TELAS[id](e); $('info').textContent = r.info || ''; if (nomeJ) $('t').textContent = r.titulo || nomeJ; remendar($('c'), r.html); hud.enviar('altura', id, alturaCerta()); }
-// Pede tambem o que ficou para fora da janela: no Windows, o arredondamento da escala pode cortar o fim do painel.
-function alturaCerta() {
-  const w = $('w'), h = w.offsetHeight + 8, a = w.getBoundingClientRect(), b = $('canto').getBoundingClientRect();
-  if (!b.height || !a.width) return h; const u = b.height / 20, falta = (a.bottom - b.bottom) / u - 1; // o canto fica a 4 do fim da janela, e a margem do painel e 3
-  return falta > 0 && falta < 700 && Math.abs((window.falta0 ?? 0) - falta) < 1 ? Math.ceil(Math.max(h, (b.bottom / u) + 4 + falta + 1)) : (window.falta0 = falta, h);
-}
+function desenhar(e) { const r = TELAS[id](e); $('info').textContent = r.info || ''; if (nomeJ) $('t').textContent = r.titulo || nomeJ; remendar($('c'), r.html); hud.enviar('altura', id, $('w').offsetHeight + 8, $('w').offsetWidth + 6); }
 function pintar(p) {
   document.documentElement.style.setProperty('--op', p.opacidade / 100); if (!pego) zoom(p.zoom[idJ]);
   const e = p.mods.find(m => m.id === id)?.estado; if (!e) return;

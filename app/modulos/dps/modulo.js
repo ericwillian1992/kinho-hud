@@ -30,7 +30,7 @@ module.exports = {
   opcoes: [
     { id: 'quem', nome: 'Quem aparece', tipo: 'escolha', valores: [['pt', 'Eu e minha PT'], ['eu', 'Só eu'], ['todos', 'Todos por perto']], padrao: 'pt', dica: 'O jogo manda a lista da PT quando ela muda ou quando você troca de mapa. Abra o app antes disso.' },
     { id: 'sala', nome: 'Mostrar a sala e os candidatos', tipo: 'liga', padrao: true, dica: 'Ao montar grupo para expedição ou transcendência, o painel mostra quem está na sala e quem pediu para entrar. No primeiro golpe, volta para o DPS.' },
-    { id: 'fila', nome: 'O candidato some depois de quantos segundos', tipo: 'numero', padrao: 180, dica: 'O jogo mostra um pedido por vez. A lista guarda todos os que chegaram nesse tempo.' },
+    { id: 'vale', nome: 'Quantos segundos o pedido fica na lista', tipo: 'numero', padrao: 20, dica: 'O jogo rejeita sozinho depois de 20 segundos.' },
     { id: 'modo', nome: 'O que contar', tipo: 'escolha', valores: [['allTargets', 'Todos os alvos'], ['bossTargets', 'Só chefes'], ['lastHitByMe', 'Último alvo que eu bati'], ['trainTargets', 'Boneco de treino']], padrao: 'allTargets', reiniciaMotor: true },
     { id: 'pausa', nome: 'Nova luta depois de quantos segundos sem dano', tipo: 'numero', padrao: 15 },
     { id: 'linhas', nome: 'Jogadores visíveis', tipo: 'numero', padrao: 8 },
@@ -40,10 +40,10 @@ module.exports = {
     let quem = null, estava = false, caiu = '', sala = null, vistos = new Set(), salaEm = 0, chefe = null; const L = new Luta();
     const naSala = () => {
       const o = ctx.opcoes(), agora = Date.now(); if (!sala || !o.sala || (L.fim && (salaEm <= L.fim || agora - L.fim < 10000))) return null;
-      const c = sala.candidatos.filter(x => agora - x.em < Math.max(5, +o.fila || 180) * 1000), f = x => ({ ...x, power: (x.eu && ctx.meuPower()) || x.power, servidor: SERVIDOR[x.servidor] || '' });
+      const c = sala.candidatos.filter(x => agora - x.em < Math.max(5, +o.vale || 20) * 1000), f = x => ({ ...x, power: (x.eu && ctx.meuPower()) || x.power, servidor: SERVIDOR[x.servidor] || '' });
       if (sala.membros.length < 2 && !c.length && !sala.masmorra) return null;
       const m = sala.membros.map(f).sort((a, b) => b.power - a.power);
-      return { membros: m, candidatos: c.map(x => ({ ...f(x), ha: Math.max(0, Math.round((agora - x.em) / 1000)) })).sort((a, b) => b.power - a.power), prontos: m.filter(x => x.pronto || x.lider).length, media: m.length ? m.reduce((s, x) => s + x.power, 0) / m.length : 0 };
+      return { membros: m, candidatos: c.map(x => ({ ...f(x), resta: Math.max(0, Math.ceil(Math.max(5, +o.vale || 20) - (agora - x.em) / 1000)) })).sort((a, b) => b.power - a.power), prontos: m.filter(x => x.pronto || x.lider).length, media: m.length ? m.reduce((s, x) => s + x.power, 0) / m.length : 0 };
     };
     return {
       aoMotor(x) {

@@ -241,6 +241,11 @@ mod simulacao {
             manda(com(&[0x44, 0x92], { let mut b = 588_197u32.to_le_bytes().to_vec(); b.extend((1001u64 << 48 | 90).to_le_bytes()); b.push(7); b.extend(b"JalamEx"); for v in [45u32, 10, 2100] { b.extend(v.to_le_bytes()); } b.extend(114_200u64.to_le_bytes()); b.push(1); b }), 500);
             // Do grupo, mas com a ficha apertada em bytes: fica so o nome e o que nao deixa duvida.
             manda(com(&[0x52, 0x97, 1, 0], { let mut b = (1004u64 << 48 | 91).to_le_bytes().to_vec(); b.push(5); b.extend(b"Astra"); b.extend([29, 45, 0xec, 3]); b.extend(156_800u64.to_le_bytes()); b.push(1); b }), 500);
+            // Classe logo depois do nome, sem GS; alguem ja visto por perto; e um pedido respondido.
+            manda(com(&[0x52, 0x97, 1, 0], { let mut b = (1001u64 << 48 | 92).to_le_bytes().to_vec(); b.push(6); b.extend(b"Azurea"); b.extend(29u32.to_le_bytes()); b.extend([7, 0, 9]); b.extend(162_400u64.to_le_bytes()); b }), 100);
+            arm.note_player_profile(700, Profile { name: Some("Visto".into()), class: Some(JobClass::Chanter), gear_score: Some(2650), ..Default::default() });
+            manda(com(&[0x52, 0x97, 1, 0], { let mut b = (1001u64 << 48 | 93).to_le_bytes().to_vec(); b.push(5); b.extend(b"Visto"); b.extend([7, 0, 9, 0]); b.extend(150_400u64.to_le_bytes()); b }), 1100);
+            manda(com(&[0x53, 0x97], (1001u64 << 48 | 92).to_le_bytes().to_vec()), 300);
             // Alguem que passou perto: ficha igual, mas nada da sala.
             manda(com(&[0x45, 0x36], ficha("Estranho", 1004, 99, 26, 2673, 144_900)), 500);
             manda(com(&[0x0B, 0x97, 0x0C, 2], ficha("Nephisss", 2303, 77, 6, 2796, 195_600)), 500);
