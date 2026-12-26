@@ -1,3 +1,6 @@
+const SERVIDOR = require('../../dados/servidores.json');
+// A sala da masmorra. Conta como novidade quem entrou, quem marcou pronto e quem pediu para entrar.
+const sinais = s => [String(s.chave), ...s.membros.flatMap(m => ['m' + m.nome, m.nome + m.pronto]), ...s.candidatos.map(c => c.nome + c.em)];
 // Soma so o que aumenta em cada jogador e marca o tempo so de quem esta na lista.
 // Assim, gente de fora batendo no mesmo alvo nao entra no dano nem no tempo.
 class Luta {
@@ -26,15 +29,25 @@ module.exports = {
   id: 'dps', nome: 'DPS', descricao: 'DPS, dano total e Power, seu e do grupo.', usaMotor: true, tamanho: [500, 250], regioes: [],
   opcoes: [
     { id: 'quem', nome: 'Quem aparece', tipo: 'escolha', valores: [['pt', 'Eu e minha PT'], ['eu', 'Só eu'], ['todos', 'Todos por perto']], padrao: 'pt', dica: 'O jogo manda a lista da PT quando ela muda ou quando você troca de mapa. Abra o app antes disso.' },
+    { id: 'sala', nome: 'Mostrar a sala e os candidatos', tipo: 'liga', padrao: true, dica: 'Ao montar grupo para expedição ou transcendência, o painel mostra quem está na sala e quem pediu para entrar. No primeiro golpe, volta para o DPS.' },
+    { id: 'espera', nome: 'O candidato some depois de quantos segundos', tipo: 'numero', padrao: 60 },
     { id: 'modo', nome: 'O que contar', tipo: 'escolha', valores: [['allTargets', 'Todos os alvos'], ['bossTargets', 'Só chefes'], ['lastHitByMe', 'Último alvo que eu bati'], ['trainTargets', 'Boneco de treino']], padrao: 'allTargets', reiniciaMotor: true },
     { id: 'pausa', nome: 'Nova luta depois de quantos segundos sem dano', tipo: 'numero', padrao: 15 },
     { id: 'linhas', nome: 'Jogadores visíveis', tipo: 'numero', padrao: 8 },
   ],
   acoes: [{ id: 'zerar', nome: 'Zerar' }],
   criar(ctx) {
-    let quem = null, estava = false, caiu = '', chefe = null; const L = new Luta();
+    let quem = null, estava = false, caiu = '', sala = null, vistos = new Set(), salaEm = 0, chefe = null; const L = new Luta();
+    const naSala = () => {
+      const o = ctx.opcoes(), agora = Date.now(); if (!sala || !o.sala || (L.fim && (salaEm <= L.fim || agora - L.fim < 10000))) return null;
+      const c = sala.candidatos.filter(x => agora - x.em < Math.max(5, +o.espera || 60) * 1000), f = x => ({ ...x, power: (x.eu && ctx.meuPower()) || x.power, servidor: SERVIDOR[x.servidor] || '' });
+      if (sala.membros.length < 2 && !c.length && !sala.masmorra) return null;
+      const m = sala.membros.map(f).sort((a, b) => b.power - a.power);
+      return { membros: m, candidatos: c.map(x => ({ ...f(x), ha: Math.max(0, Math.round((agora - x.em) / 1000)) })).sort((a, b) => b.power - a.power), prontos: m.filter(x => x.pronto || x.lider).length, media: m.length ? m.reduce((s, x) => s + x.power, 0) / m.length : 0 };
+    };
     return {
       aoMotor(x) {
+        sala = x.sala || null; const sn = sala ? sinais(sala) : [], novo = sn.some(k => !vistos.has(k)); if (novo) salaEm = Date.now(); if (novo || sn.length !== vistos.size) ctx.mudou?.(); vistos = new Set(sn);
         const o = ctx.opcoes(), agora = Date.now();
         const vale = j => j.eu || o.quem === 'todos' || (o.quem === 'pt' && j.pt), l = x.luta.jogadores.filter(vale);
         if ((chefe = x.chefe || null, quem !== o.quem)) { quem = o.quem; L.zerar(); }
@@ -47,7 +60,7 @@ module.exports = {
         const t = L.duracao(), viva = L.viva(Date.now()), ja = L.jaja(Date.now()), l = Object.values(L.j), tot = l.reduce((s, x) => s + x.dano, 0), o = ctx.opcoes();
         let r = l.map(x => ({ ...x, ...L.mortes(x), dps: Math.round(x.dano / t * 1000), agora: Math.round(ja[x.eu ? 'eu' : x.id] || 0), nome: x.nome && !/^\d+$/.test(x.nome) ? x.nome : x.eu ? 'Você' : x.classe || 'Jogador', power: (x.eu && ctx.meuPower()) || x.power, parte: tot ? x.dano / tot : 0 })).sort((a, b) => b.dano - a.dano).map((x, i) => ({ ...x, lugar: i + 1 }));
         const n = Math.max(1, +o.linhas), eu = r.findIndex(x => x.eu); if (eu >= n) r.splice(n - 1, 0, r.splice(eu, 1)[0]); // voce sempre aparece
-        return { lista: r.slice(0, n), total: tot, dps: Math.round(tot / t * 1000) || 0, chefe, viva, tempo: Math.floor(L.relogio(Date.now()) / 1000), motor: ctx.motor() };
+        return { sala: naSala(), lista: r.slice(0, n), total: tot, dps: Math.round(tot / t * 1000) || 0, chefe, viva, tempo: Math.floor(L.relogio(Date.now()) / 1000), motor: ctx.motor() };
       },
     };
   },

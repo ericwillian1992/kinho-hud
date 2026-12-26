@@ -687,6 +687,8 @@ pub struct DataStorage {
     /// Your own hits and your summons' since Damage Numbers last took them
     /// (`take_own_hits`), kept only while it is on (`want_own_hits`).
     own_hits: Mutex<Vec<OwnHit>>,
+    /// Kinho HUD: the room of the party being formed (`combat::sala`).
+    pub sala: Mutex<crate::combat::sala::Sala>,
     own_hits_wanted: AtomicBool,
     /// Buffs, debuffs and stats as the server reports them (see
     /// `capture::abnormal`). Recorded only, nothing reads it into a fight
@@ -1244,6 +1246,7 @@ impl DataStorage {
             on_hit: RwLock::new(None),
             on_any_damage: RwLock::new(None),
             own_hits: Mutex::new(Vec::new()),
+            sala: Mutex::new(Default::default()),
             own_hits_wanted: AtomicBool::new(false),
             abnormals: Mutex::new(AbnormalLog { timeline: abnormal::Timeline::default(), pruned_ms: NEVER_MS }),
             recent_casts: Mutex::new(VecDeque::with_capacity(RECENT_CASTS)),

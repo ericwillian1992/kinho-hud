@@ -89,7 +89,7 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             }
             jogo = platform::window_detector::find_aion2_window_title().is_some();
             // Para o diagnostico do app: so janelas com AION ou PURPLE no nome.
-            escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms()}}));
+            escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms(), "grupo": arm.sala.lock().sobras.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>()}}));
         }
         volta = volta.wrapping_add(1);
         let conta = std::time::Instant::now();
@@ -136,7 +136,17 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
         if volta % 3 == 1 || !jogo {
             janela = if jogo { platform::window_detector::game_client_rect() } else { None };
         }
+        // A sala da masmorra: quem esta nela, quem esta pronto e quem pediu para entrar.
+        let sala = {
+            let s = arm.sala.lock();
+            let (nome, dbid) = (arm.local_character_name(), arm.local_dbid());
+            let ficha = |n: &str, m: &a2tools_dps_meter_lib::combat::data_storage::PartyMember| json!({"nome": n, "classe": m.job.map(|j| j.class_name()), "servidor": m.server_id, "gs": m.gear_score, "power": m.combat_power, "pronto": m.ready, "lider": m.dbid == s.lider,
+                "eu": Some(m.dbid) == dbid || nome.as_deref().is_some_and(|x| x.trim() == n)});
+            s.chave.map(|k| json!({"chave": k, "masmorra": s.masmorra, "membros": s.membros.iter().map(|(n, m)| ficha(n, m)).collect::<Vec<_>>(),
+                "candidatos": s.candidatos.iter().map(|c| { let mut f = ficha(&c.nome, &c.ficha); f["em"] = json!(c.em); f }).collect::<Vec<_>>()}))
+        };
         escrever(&json!({
+            "sala": sala,
             "janela": janela.filter(|j| !j.1).map(|j| j.0), "minimizado": janela.is_some_and(|j| j.1),
             "tamanhoPt": pt.len(), "npcap": npcap, "capturando": cap.is_running(), "jogo": jogo, "conectado": porta.current_port().is_some(),
             "agora": agora, "eu": {"nome": arm.local_character_name(), "power": meu},
@@ -195,7 +205,45 @@ mod simulacao {
     use super::*;
     use a2tools_dps_meter_lib::combat::{data_storage::PartyMember, death_recap::Profile};
     use a2tools_dps_meter_lib::entity::{damage_packet::ParsedDamagePacket, job_class::JobClass, special_damage::SpecialDamage};
+    /// `--sala`: uma sala real (do exemplo do projeto) e pedidos no mesmo formato, lidos como se viessem do jogo.
+    fn sala(arm: Arc<DataStorage>) {
+        use a2tools_dps_meter_lib::capture::stream_processor::StreamProcessor;
+        const SALA: &str = "0297a5f908000b3835304b20e8bf9ee588b70563280900000385 4b01000000f6031f020005\
+            0c01854b01000000f6030fe4b99de5b79ee4be9de784b6e59ca80600000032000000071700 00f603f6030438390d0000000000000101\
+            000200000000000000000000000000000000000000000000040000000000000000000000 00\
+            000300000000000000000000000000000000000000000000040000000000000000000000 00\
+            000400000000000000000000000000000000000000000000040000000000000000000000 00\
+            0e05626401000000f603024d370e000000320000005e160000f603f603046a030d0000000000000101020e0036";
+        let bytes: Vec<u8> = { let h: Vec<u8> = SALA.bytes().filter(|b| !b.is_ascii_whitespace()).collect(); h.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap()).collect() };
+        let ficha = |nome: &str, mundo: u64, id: u64, classe: u32, gs: u32, power: u64| {
+            let mut b = (mundo << 48 | id).to_le_bytes().to_vec();
+            b.push(nome.len() as u8); b.extend(nome.as_bytes());
+            for v in [classe, 45, gs] { b.extend(v.to_le_bytes()); }
+            for _ in 0..2 { b.extend((mundo as u16).to_le_bytes()); }
+            b.push(4); b.extend(power.to_le_bytes()); b.extend([1, 1]);
+            b
+        };
+        arm.set_local_identity_from_game(101, Some("M7".into()));
+        std::thread::spawn(move || {
+            let mut p = StreamProcessor::new(arm.clone(), Arc::new(SkillLookup::new()), Arc::new(NpcLookup::new()));
+            let mut manda = |corpo: Vec<u8>, espera: u64| {
+                let (mut v, mut q) = (corpo.len() + 4, Vec::new());
+                while v > 127 { q.push(v as u8 | 128); v >>= 7; }
+                q.push(v as u8); q.extend(corpo);
+                p.consume_stream(&q);
+                std::thread::sleep(Duration::from_millis(espera));
+            };
+            let com = |ini: &[u8], f: Vec<u8>| { let mut b = ini.to_vec(); b.extend(f); b };
+            manda(bytes, 1000);
+            manda(com(&[0x21, 0x97, 9, 0, 0, 0], ficha("Nephisss", 2303, 77, 6, 2796, 195_600)), 500);
+            manda(com(&[0x30, 0x97], ficha("メSmメ", 1004, 78, 26, 2673, 144_900)), 1000);
+            manda(com(&[0x0B, 0x97, 0x0C, 2], ficha("Nephisss", 2303, 77, 6, 2796, 195_600)), 500);
+            manda(com(&[0x16, 0x97], { let mut b = (2303u64 << 48 | 77).to_le_bytes().to_vec(); b.push(1); b }), 1000);
+            manda(vec![0x1D, 0x97, 0, 0], 0);
+        });
+    }
     pub fn comecar(arm: Arc<DataStorage>) {
+        if std::env::args().any(|a| a == "--sala") { return sala(arm); }
         let g = [(101, "Kinho", JobClass::Assassin, 219_500, 3050, 5200, 11), (102, "Mellina", JobClass::Cleric, 225_100, 3110, 1900, 17),
                  (103, "Agamemnon", JobClass::Gladiator, 231_000, 3180, 4300, 12), (104, "Sintheus", JobClass::Ranger, 214_300, 2990, 4700, 14)];
         // Como quando o app abre com o personagem ja logado: o nome nao chegou.
@@ -224,6 +272,7 @@ mod simulacao {
                 p.set_specials(e);
                 arm.append_damage(p);
                 if n % 12 == 0 { pa += 105; k += 8_400; arm.set_abyss_points(pa, 60_000, t); arm.set_kinah_today(k, t, false); }
+                // `--sala`: a sala da expedicao antes da luta (os golpes so depois).
                 if n == 6 { arm.note_target(900); }
                 // Mellina cai e levanta; Sintheus cai e fica no chao.
                 match n { 0 => for i in 101..105 { arm.note_hp(i, 20_000) }, 8 => arm.note_hp(102, 0), 13 => arm.note_hp(102, 9_000), 15 => arm.note_hp(104, 0), _ => {} }

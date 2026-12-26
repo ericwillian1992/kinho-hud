@@ -21,7 +21,7 @@ module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}
       if (x.saque) { visto = Date.now(); aoSaque(x.saque); return; }
       if (x.golpes) { visto = Date.now(); aoGolpes(x.golpes); return; }
       dados = x;
-      dados.luta.jogadores.forEach(j => { j.classe = classe(j.classe); }); if (dados.alvo) dados.alvo.classe = classe(dados.alvo.classe) || 'Inimigo';
+      dados.luta.jogadores.forEach(j => { j.classe = classe(j.classe); }); for (const x of [...(dados.sala?.membros || []), ...(dados.sala?.candidatos || [])]) x.classe = classe(x.classe); if (dados.alvo) dados.alvo.classe = classe(dados.alvo.classe) || 'Inimigo';
       visto = Date.now(); erro = ''; if (dados.conectado) quedas = 0; aoLer(dados);
     });
     let fim = false; const caiu = m => { if (fim || este !== p) return; fim = true; dados = null; aoMouse(true); erro = 'O motor parou. ' + m; quedas++; if (!parado) setTimeout(ligar, Math.min(30000, 2000 * quedas)); };

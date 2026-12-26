@@ -1,8 +1,8 @@
 const idJ = window.ID_OBS_PAINEL || new URLSearchParams(location.search).get('id'), [id, solta] = idJ.split(':'), inteiro = !!solta || id === 'inimigos', $ = i => document.getElementById(i);
 const zoom = z => { document.documentElement.style.zoom = z; };
-let Sk = null; if (id === 'inimigos') document.body.classList.add('livre', 'inteiro');
+let Sk = null, nomeJ = ''; if (id === 'inimigos') document.body.classList.add('livre', 'inteiro');
 hud.info().then(async i => { if (id === 'skills') { const c = await hud.catalogo('skills'); $('c').className = 'barra'; Sk = new Skills($('c'), c.icones, solta); document.body.classList.add('livre', 'icones'); if (inteiro) document.body.classList.add('inteiro'); setInterval(() => Sk.passo(), 100); }
-  $('t').textContent = i.mods.find(m => m.id === id).nome; pintar(i.pacote); });
+  $('t').textContent = nomeJ = i.mods.find(m => m.id === id).nome; pintar(i.pacote); });
 // Muda so o que mudou, para o painel nao piscar com cinco atualizacoes por segundo.
 function remendar(raiz, html) {
   const t = document.createElement('template'); t.innerHTML = html;
@@ -28,19 +28,20 @@ function correr(e) {
 }
 function quadroDps(t) {
   const dt = t - quando; if (dt < 30) { requestAnimationFrame(quadroDps); return; } quando = t; // ate 30 quadros por segundo
+  if (meta.sala) { rodando = false; return; }
   const f = 1 - Math.exp(-Math.min(dt, 200) / 55); let falta = false;
   const anda = (o, m, k) => { const d = m[k] - o[k]; if (Math.abs(d) < Math.max(1, Math.abs(m[k]) * .0002)) o[k] = m[k]; else { o[k] += d * f; falta = true; } };
   meta.lista.forEach((m, i) => { for (const k of CORRE) anda(visto.lista[i], m, k); }); anda(visto, meta, 'total'); anda(visto, meta, 'dps');
   desenhar(visto); if (falta) requestAnimationFrame(quadroDps); else rodando = false;
 }
-function desenhar(e) { const r = TELAS[id](e); $('info').textContent = r.info || ''; remendar($('c'), r.html); hud.enviar('altura', id, $('w').offsetHeight + 8); }
+function desenhar(e) { const r = TELAS[id](e); $('info').textContent = r.info || ''; if (nomeJ) $('t').textContent = r.titulo || nomeJ; remendar($('c'), r.html); hud.enviar('altura', id, $('w').offsetHeight + 8); }
 function pintar(p) {
   document.documentElement.style.setProperty('--op', p.opacidade / 100); if (!pego) zoom(p.zoom[idJ]);
   const e = p.mods.find(m => m.id === id)?.estado; if (!e) return;
   if (id === 'skills' && !e.erro) { if (e.itens) Sk?.estado(e); return; }
   if (e.erro || !TELAS[id]) { $('c').innerHTML = marcar(esc(e.erro || 'Módulo sem tela')); return; }
   if (id === 'golpes' || id === 'eventos' && !e.lista) return;
-  if (id === 'dps' && e.lista.length) correr(e); else { visto = null; if (meta) meta = { ...e, lista: [], total: 0, dps: 0 }, visto = { ...meta, lista: [] }; desenhar(e); }
+  if (id === 'dps' && e.lista.length && !e.sala) correr(e); else { visto = null; if (meta) meta = { ...e, lista: [], total: 0, dps: 0 }, visto = { ...meta, lista: [] }; desenhar(e); }
 }
 // arrastar pela barra do nome, mudar o tamanho pelo canto
 let pego = false; const larga = () => { if (pego) { pego = false; hud.enviar('solta'); } };

@@ -322,6 +322,7 @@ impl StreamProcessor {
         self.parse_party_left_packet(packet);
         self.parse_party_join_packet(packet);
         self.parse_ready_packet(packet);
+        self.parse_join_request(packet);
         self.parse_odyle_energy_packet(packet);
         self.parse_subscription_packet(packet);
         self.parse_daily_duty_packet(packet);
@@ -493,6 +494,12 @@ impl StreamProcessor {
     /// on the meter (2026-11-27, a lobby party).
     fn parse_party_join_packet(&self, packet: &[u8]) {
         if let Some((name, member)) = party_join(packet) {
+            {
+                let mut sala = self.data_storage.sala.lock();
+                if sala.chave.is_some() {
+                    sala.entrou(&name, &member);
+                }
+            }
             self.data_storage.note_party_join(name, member);
         }
     }
@@ -503,9 +510,12 @@ impl StreamProcessor {
     fn parse_ready_packet(&self, packet: &[u8]) {
         match ready_mark(packet) {
             Some(ReadyMark::Member(dbid, ready)) => {
+                self.data_storage.sala.lock().pronto(Some(dbid), ready);
                 self.data_storage.note_member_ready(dbid, ready);
             }
             Some(ReadyMark::Own(ready)) => {
+                let eu = self.data_storage.local_dbid();
+                self.data_storage.sala.lock().pronto(eu, ready);
                 self.data_storage.note_self_ready(ready);
             }
             None => {}
@@ -530,8 +540,51 @@ impl StreamProcessor {
         let offset = length_info.length as usize;
         let record = packet.get(offset..);
         if record == Some(&[0x13, 0x92, 0x00, 0x00][..]) || record == Some(&[0x1D, 0x97, 0x00, 0x00][..]) {
+            self.data_storage.sala.lock().saiu();
             self.data_storage.note_party_left();
         }
+    }
+
+    // ===== KINHO HUD: THE ROOM AND WHO ASKED TO JOIN =====
+
+    /// Your own party's roster, kept for the room. The finder sends the
+    /// rosters of other parties too: only one with you in it, or of the room
+    /// you are in, is taken once your name or id is known.
+    fn note_sala(&self, r: &Roster) {
+        let (nome, dbid) = (self.data_storage.local_character_name(), self.data_storage.local_dbid());
+        let sabe = nome.is_some() || dbid.is_some();
+        let comigo = r.members.iter().any(|(n, m)| Some(m.dbid) == dbid || nome.as_deref().is_some_and(|x| x.trim() == n));
+        let mut sala = self.data_storage.sala.lock();
+        let minha = sala.chave == Some(r.party_key);
+        if minha && sabe && r.complete && !comigo {
+            sala.saiu();
+        } else if minha || comigo || !sabe {
+            sala.lista(r.party_key, r.leader_dbid, r.dungeon_id, &r.members, r.complete);
+        }
+    }
+
+    /// Someone asking to join your room. No capture of that packet was at hand
+    /// when this was written (2026-12-26), so it is read by its shape: a packet
+    /// of the party family (`xx 97`) with a record as a roster has it. What is
+    /// not read is kept for the app's "Copiar diagnóstico".
+    fn parse_join_request(&self, packet: &[u8]) {
+        let Some((opcode, _)) = party_family(packet) else { return };
+        if matches!(opcode, 0x02 | 0x0B | 0x15 | 0x16 | 0x1D) {
+            return;
+        }
+        let em = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
+        let mut sala = self.data_storage.sala.lock();
+        if sala.chave.is_none() {
+            return;
+        }
+        let fichas = join_requests(packet);
+        // Many at once is a list of rooms to join, not requests for yours.
+        if fichas.len() <= 5 {
+            for (nome, ficha) in fichas {
+                sala.pediu(nome, ficha, em);
+            }
+        }
+        sala.guardar(em, packet);
     }
 
     // ===== ODYLE ENERGY (0B 61, 0C 61) =====
@@ -1430,6 +1483,7 @@ impl StreamProcessor {
                 roster.complete,
                 roster.dungeon_id
             );
+            self.note_sala(&roster);
             if self.data_storage.is_other_party(roster.party_key, &roster.members, roster.complete) {
                 continue;
             }
@@ -3402,6 +3456,40 @@ fn party_join(packet: &[u8]) -> Option<(String, crate::combat::data_storage::Par
     Some((name, member))
 }
 
+/// The first opcode byte and the body of a packet of the party family (`xx 97`).
+fn party_family(packet: &[u8]) -> Option<(u8, &[u8])> {
+    let length = read_varint(packet, 0);
+    let at = usize::try_from(length.length).ok().filter(|&n| n > 0)?;
+    match packet.get(at..)? {
+        [op, 0x97, body @ ..] => Some((*op, body)),
+        _ => None,
+    }
+}
+
+/// Every whole player record in a party packet: `<dbid u64> <name len> <name>
+/// <class> <level> <gear score> ... <world> ... <combat power>`, each field in
+/// the range a player's can have.
+fn join_requests(packet: &[u8]) -> Vec<(String, crate::combat::data_storage::PartyMember)> {
+    let Some((_, body)) = party_family(packet) else { return Vec::new() };
+    let (mut out, mut i) = (Vec::new(), 0);
+    while i + 9 < body.len() {
+        let dbid = u64::from_le_bytes(body[i..i + 8].try_into().unwrap());
+        let len = body[i + 8] as usize;
+        let ficha = ((1000..=2999).contains(&(dbid >> 48)) && dbid & 0xFFFF_FFFF_FFFF != 0 && (1..=40).contains(&len))
+            .then(|| roster_member_at(body, i + 9, len, 0, dbid))
+            .flatten()
+            .filter(|(_, m, _, _)| m.job.is_some() && m.level <= 100 && (100..=20_000).contains(&m.gear_score) && (1_000..=5_000_000).contains(&m.combat_power));
+        match ficha {
+            Some((nome, m, _, fim)) => {
+                out.push((nome, m));
+                i = fim;
+            }
+            None => i += 1,
+        }
+    }
+    out
+}
+
 /// A member marked Ready: bit 0x02 of the mask byte before the slot in a
 /// roster's or a join notice's member record (0x0e ready, 0x0c not; the
 /// leader 0x0c, having no Ready of their own). Seen 2026-12-12 in a party
@@ -4757,6 +4845,34 @@ mod tests {
         stray.extend_from_slice(&5u64.to_le_bytes());
         stray.push(0x01);
         assert_eq!(ready_mark(&stray), None, "no server id in the dbid");
+    }
+
+    /// Kinho HUD: a request read by its record, in any party packet.
+    #[test]
+    fn a_request_to_join_is_read_by_its_record() {
+        let ficha = |nome: &str, dbid: u64, classe: u32, gs: u32, power: u64| {
+            let mut b = dbid.to_le_bytes().to_vec();
+            b.push(nome.len() as u8);
+            b.extend(nome.as_bytes());
+            for v in [classe, 45, gs] { b.extend(v.to_le_bytes()); }
+            b.extend([0, 0, 0]);
+            b.extend(((dbid >> 48) as u16).to_le_bytes());
+            b.extend(((dbid >> 48) as u16).to_le_bytes());
+            b.push(1);
+            b.extend(power.to_le_bytes());
+            b
+        };
+        let pacote = |op: u8, corpo: &[u8]| { let mut p = vec![(corpo.len() + 2 + 1 + 3) as u8, op, 0x97]; p.extend(corpo); p };
+        let mut corpo = vec![0x05, 0, 0, 0];
+        corpo.extend(ficha("Nephisss", 1304u64 << 48 | 77, 9, 2796, 195_600));
+        corpo.extend([0, 0, 7]);
+        corpo.extend(ficha("メSmメ", 1310u64 << 48 | 78, 25, 2673, 144_900));
+        let l = join_requests(&pacote(0x21, &corpo));
+        assert_eq!(l.iter().map(|(n, m)| (&n[..], m.gear_score, m.combat_power, m.server_id)).collect::<Vec<_>>(), [("Nephisss", 2796, 195_600, 1304), ("メSmメ", 2673, 144_900, 1310)]);
+        assert!(join_requests(&[9, 0x21, 0x97, 1, 0, 0]).is_empty());
+        let mut outro = pacote(0x21, &corpo);
+        outro[2] = 0x36;
+        assert!(join_requests(&outro).is_empty(), "the party family only");
     }
 
     /// The roster's mask byte says who is Ready (0x0e) and who not (0x0c),
