@@ -1,9 +1,9 @@
 {
- "versao": "0.10.3",
+ "versao": "0.10.4",
  "novidades": [
-  "Candidatos com o ícone e a cor da classe",
-  "O candidato sai da lista quando o pedido vence ou é respondido, com os segundos que faltam",
-  "O painel não corta mais o fim da lista"
+  "Candidatos com classe, cor e GS, lidos do pedido real do jogo",
+  "Quem você aceita ou rejeita sai da lista na hora",
+  "Mostra quem está na tela do jogo, com o tempo, e quem está na fila"
  ],
  "arquivos": {
   "LEIA-ME.txt": "95ee9dfb4ad16493cadebc8c36ebf21cba1d8ff1314d7f632c552647fc7a56b7",
@@ -22,7 +22,7 @@
   "main.js": "1573994f7677d36e190a95940d2263be9e5063c91afe0dbbc071d8ad4e52bffe",
   "modulos/contador/modulo.js": "7403b4f36355108eadcb4ca940e87b41442a7fccde07ffeba9b84fe3fd5302ec",
   "modulos/costas/modulo.js": "6dc76ea021200dce76870dab5b0b49f57a101af4403f0680a189ab337ee8592f",
-  "modulos/dps/modulo.js": "98b4246486adc451d2fec32bd04be79dcaab40466fc24ef09d4120aef966bfe4",
+  "modulos/dps/modulo.js": "f25bf6760a3e02c114f3f2ab1d15d05a25b069bb9169e6afc4e90b9eff87971c",
   "modulos/eventos/modulo.js": "8caa838ce643b0f6c9ddbc3b0d300a1cb2accc12d453ab210ea88ba154354ede",
   "modulos/golpes/modulo.js": "d5927d3e35710411d0bc86febf1b9b6e0850d14c1f4de4399c6528de4fb33615",
   "modulos/inimigos/modulo.js": "6d5638e3fea535e6bc3ad8b452a4e57e6185bc22180923ca90c2e5fd3515a5ab",
@@ -33,11 +33,11 @@
   "motor/dados/i18n/npcs/pt.json": "b089d134d0e851de828b0826edda181a0b062757df7cca5921c481a6f0e8fa27",
   "motor/dados/i18n/skills/en.json": "57d244905cb5556ce09960725ad66e09c42dcdf24d59b463ffbafb2a92a53aa7",
   "motor/dados/i18n/skills/pt.json": "cb528486e9fee4e01f2b95b92ad4fbf5009872988fcd8c18c2b4e6c45edace7e",
-  "motor/kinho-motor.exe": "919cd329e6ef6e368141b84b7f44dfaca8fd573cf376bb1b77f045ff534cc7ce",
-  "package.json": "556500cc821dad59ee5bfe47ea890a9050340145ce4848e314bfa146fce27f36",
+  "motor/kinho-motor.exe": "edc256c6adf9136d3b02d7141c5eed8d0bb914462699ba001f423bcb67f9a970",
+  "package.json": "d934d554636887508ff941e8d95a354e4c8657ce8495bbecacb4bafd1d4f9184",
   "preload.js": "dc428cc7abc95101b4e617a94e19d468c9bb30bc60c7d682ee6ae5838afb0be1",
   "publicar.py": "b83c493213a2aee169df435b0f53b82bde0437d008b2c0b0aba8556d692158b3",
-  "teste.js": "d727ac2e09a40eb38f008c6a2f0468a7a7261c5c6b0e64bed62365a4de52942e",
+  "teste.js": "1639c338d68959438a5fce232cb9110aa110b9fd6d98bb71b99d20149b03950f",
   "ui/barlow-condensed-latin-500-normal.woff2": "460f141ec8f6c9a1516bfd2bd9fe71656246d7a9d04a0955faf53158d8970c4c",
   "ui/barlow-condensed-latin-600-normal.woff2": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66",
   "ui/barlow-condensed-latin-700-normal.woff2": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8",
@@ -68,7 +68,7 @@
   "ui/painel.js": "d3d1d264f0d0b41f37f4efbe56e8191e61071d5de3649b2bc4d640985b570c4a",
   "ui/preparo.js": "0a89b281dcbf0fe84b7f56c428fadd7a825d243abe0d5776ca69846fdf948eef",
   "ui/skills.js": "37d8439c2e70196851d6d27c3ee02bcbb3aa7eb8cbf52f3305fed99a59e227c1",
-  "ui/telas.js": "bb8ce555268fae4caf9045cea98666e28d85067a1a693d7005382eb32a4f6258",
+  "ui/telas.js": "f25f6d01b2389c4e68d276689cbd52f23307f090bff9509554739a6294bbc9ec",
   "ui/widget.css": "1b2f25ebb6ad41b2c9240b39d15aa1b1082b4ba6463d6cbe3cc86abd1bc0ee74",
   "ui/widget.html": "85da1c2fdf1a42f59939eb3ca9b8d9f6ea0d03a05bd9352036c31b95d39eadb1",
   "ui/widget.js": "f3894e038c7a7d5e8266825dfc092eef20fb85fc44234f01f6077cff8d8de9ee"

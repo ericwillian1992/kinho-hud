@@ -89,7 +89,7 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             }
             jogo = platform::window_detector::find_aion2_window_title().is_some();
             // Para o diagnostico do app: so janelas com AION ou PURPLE no nome.
-            escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms(), "tipos": arm.sala.lock().tipos.iter().map(|(t, (n, a, b, em))| format!("{:02x}{:02x} x{n} {a}-{b} {}", t[0], t[1], em / 1000 % 100_000)).collect::<Vec<_>>().join(", "), "grupo": arm.sala.lock().sobras.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>()}}));
+            escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms(), "meuNome": arm.local_character_name(), "grupo": arm.sala.lock().sobras.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>()}}));
         }
         volta = volta.wrapping_add(1);
         let conta = std::time::Instant::now();
@@ -138,12 +138,14 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
         }
         // A sala da masmorra: quem esta nela, quem esta pronto e quem pediu para entrar.
         let sala = {
-            let s = arm.sala.lock();
+            let mut s = arm.sala.lock();
+            s.passar(agora);
+            let s = &*s;
             let (nome, dbid) = (arm.local_character_name(), arm.local_dbid());
             let ficha = |n: &str, m: &a2tools_dps_meter_lib::combat::data_storage::PartyMember| json!({"nome": n, "classe": m.job.map(|j| j.class_name()), "servidor": m.server_id, "gs": m.gear_score, "power": m.combat_power, "pronto": m.ready, "lider": m.dbid == s.lider,
-                "eu": Some(m.dbid) == dbid || nome.as_deref().is_some_and(|x| x.trim() == n)});
+                "eu": Some(m.dbid) == s.eu || Some(m.dbid) == dbid || nome.as_deref().is_some_and(|x| x.trim() == n)});
             s.chave.map(|k| json!({"chave": k, "masmorra": s.masmorra, "membros": s.membros.iter().map(|(n, m)| ficha(n, m)).collect::<Vec<_>>(),
-                "candidatos": s.candidatos.iter().map(|c| { let mut f = ficha(&c.nome, &c.ficha); f["em"] = json!(c.em); f }).collect::<Vec<_>>()}))
+                "candidatos": s.candidatos.iter().enumerate().map(|(i, c)| { let mut f = ficha(&c.nome, &c.ficha); f["em"] = json!(c.em); f["resta"] = json!((i == 0).then(|| s.resta(agora) / 1000)); f }).collect::<Vec<_>>()}))
         };
         escrever(&json!({
             "sala": sala,
@@ -215,14 +217,6 @@ mod simulacao {
             000400000000000000000000000000000000000000000000040000000000000000000000 00\
             0e05626401000000f603024d370e000000320000005e160000f603f603046a030d0000000000000101020e0036";
         let bytes: Vec<u8> = { let h: Vec<u8> = SALA.bytes().filter(|b| !b.is_ascii_whitespace()).collect(); h.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap()).collect() };
-        let ficha = |nome: &str, mundo: u64, id: u64, classe: u32, gs: u32, power: u64| {
-            let mut b = (mundo << 48 | id).to_le_bytes().to_vec();
-            b.push(nome.len() as u8); b.extend(nome.as_bytes());
-            for v in [classe, 45, gs] { b.extend(v.to_le_bytes()); }
-            for _ in 0..2 { b.extend((mundo as u16).to_le_bytes()); }
-            b.push(4); b.extend(power.to_le_bytes()); b.extend([1, 1]);
-            b
-        };
         arm.set_local_identity_from_game(101, Some("M7".into()));
         std::thread::spawn(move || {
             let mut p = StreamProcessor::new(arm.clone(), Arc::new(SkillLookup::new()), Arc::new(NpcLookup::new()));
@@ -233,23 +227,20 @@ mod simulacao {
                 p.consume_stream(&q);
                 std::thread::sleep(Duration::from_millis(espera));
             };
-            let com = |ini: &[u8], f: Vec<u8>| { let mut b = ini.to_vec(); b.extend(f); b };
             manda(bytes, 1000);
-            manda(com(&[0x21, 0x97, 9, 0, 0, 0], ficha("Nephisss", 2303, 77, 6, 2796, 195_600)), 500);
-            manda(com(&[0x30, 0x97], ficha("メSmメ", 1004, 78, 26, 2673, 144_900)), 1000);
-            // Outra familia, com a chave da sala, nivel antes da classe e sem o mundo repetido.
-            manda(com(&[0x44, 0x92], { let mut b = 588_197u32.to_le_bytes().to_vec(); b.extend((1001u64 << 48 | 90).to_le_bytes()); b.push(7); b.extend(b"JalamEx"); for v in [45u32, 10, 2100] { b.extend(v.to_le_bytes()); } b.extend(114_200u64.to_le_bytes()); b.push(1); b }), 500);
-            // Do grupo, mas com a ficha apertada em bytes: fica so o nome e o que nao deixa duvida.
-            manda(com(&[0x52, 0x97, 1, 0], { let mut b = (1004u64 << 48 | 91).to_le_bytes().to_vec(); b.push(5); b.extend(b"Astra"); b.extend([29, 45, 0xec, 3]); b.extend(156_800u64.to_le_bytes()); b.push(1); b }), 500);
-            // Classe logo depois do nome, sem GS; alguem ja visto por perto; e um pedido respondido.
-            manda(com(&[0x52, 0x97, 1, 0], { let mut b = (1001u64 << 48 | 92).to_le_bytes().to_vec(); b.push(6); b.extend(b"Azurea"); b.extend(29u32.to_le_bytes()); b.extend([7, 0, 9]); b.extend(162_400u64.to_le_bytes()); b }), 100);
-            arm.note_player_profile(700, Profile { name: Some("Visto".into()), class: Some(JobClass::Chanter), gear_score: Some(2650), ..Default::default() });
-            manda(com(&[0x52, 0x97, 1, 0], { let mut b = (1001u64 << 48 | 93).to_le_bytes().to_vec(); b.push(5); b.extend(b"Visto"); b.extend([7, 0, 9, 0]); b.extend(150_400u64.to_le_bytes()); b }), 1100);
-            manda(com(&[0x53, 0x97], (1001u64 << 48 | 92).to_le_bytes().to_vec()), 300);
-            // Alguem que passou perto: ficha igual, mas nada da sala.
-            manda(com(&[0x45, 0x36], ficha("Estranho", 1004, 99, 26, 2673, 144_900)), 500);
-            manda(com(&[0x0B, 0x97, 0x0C, 2], ficha("Nephisss", 2303, 77, 6, 2796, 195_600)), 500);
-            manda(com(&[0x16, 0x97], { let mut b = (2303u64 << 48 | 77).to_le_bytes().to_vec(); b.push(1); b }), 1000);
+            // Pedidos como o jogo os manda (26/12/2026), com nomes inventados: sem o tamanho e a chave.
+            const PEDIDOS: [&str; 3] = [
+                "1111110000006109080000002d000000f4090000055465737465610900000000b94302000000000001d614d7b3a2010000",
+                "2222220000006609240000002d000000220a00000c43616e64696461746f446f696609000000006b75020000000000013038d7b3a2010000",
+                "3333330000006409140000002d000000b40d0000074578656d706c6f640900000000ca37040000000000015243d7b3a2010000"];
+            let hex = |h: &str| h.as_bytes().chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap()).collect::<Vec<u8>>();
+            for p in PEDIDOS {
+                manda([vec![0x07, 0x97], 588_197u32.to_le_bytes().to_vec(), hex(p)].concat(), 700);
+            }
+            std::thread::sleep(Duration::from_millis(19_000)); // o primeiro vence sozinho
+            manda(vec![0x09, 0x97, 0, 0], 1000); // o segundo, rejeitado
+            manda(vec![0x09, 0x97, 0, 0], 50); // o terceiro, aceito, e entra na sala
+            manda(hex("0b970c023333330000006409074578656d706c6f140000002d000000b40d0000006409640904ca370400000000000101"), 1000);
             manda(vec![0x1D, 0x97, 0, 0], 0);
         });
     }

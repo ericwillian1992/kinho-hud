@@ -559,70 +559,40 @@ impl StreamProcessor {
         let comigo = r.members.iter().any(|(n, m)| Some(m.dbid) == dbid || nome.as_deref().is_some_and(|x| x.trim() == n));
         let mut sala = self.data_storage.sala.lock();
         let minha = sala.chave == Some(r.party_key);
-        if minha && sabe && r.complete && !comigo {
+        if comigo {
+            sala.eu = r.members.iter().find(|(n, m)| Some(m.dbid) == dbid || nome.as_deref().is_some_and(|x| x.trim() == n)).map(|(_, m)| m.dbid);
+        }
+        // Only one already found in it can be missing from it: the name known
+        // for you can be wrong for a while.
+        let fora = sala.eu.is_some_and(|eu| !r.members.iter().any(|(_, m)| m.dbid == eu));
+        if minha && r.complete && fora {
             sala.saiu();
         } else if minha || comigo || !sabe {
             sala.lista(r.party_key, r.leader_dbid, r.dungeon_id, &r.members, r.complete);
-            sala.titulo = r.title.clone();
         }
     }
 
-    /// Someone asking to join your room. The game shows one request at a time,
-    /// but each arrives as it is made. No capture of the packet was at hand
-    /// (2026-12-26), and a first reading that took only `xx 97` packets with a
-    /// record exactly as a roster has it missed them, so it is read by its
-    /// shape: a player's name with a class, a level and a combat power after
-    /// it, in a packet of the party family or one that names your room. What
-    /// could be one is kept for the app's "Copiar diagnóstico".
+    /// The party packets of the room besides its roster (see `join_request`):
+    /// a request to join, and `<len> 09 97 <result u16>`, the answer to your
+    /// accepting or rejecting one, which names nobody (2026-12-26). The rest of
+    /// the family is kept for the app's "Copiar diagnóstico".
     fn parse_join_request(&self, packet: &[u8]) {
-        let mut sala = self.data_storage.sala.lock();
-        let Some(chave) = sala.chave else { return };
         let length = read_varint(packet, 0);
         let Some(corpo) = usize::try_from(length.length).ok().filter(|&n| n > 0).and_then(|at| packet.get(at..)) else { return };
-        if corpo.len() < 2 {
+        let [op, 0x97, resto @ ..] = corpo else { return };
+        if matches!(op, 0x02 | 0x0B | 0x15 | 0x16 | 0x1D) {
             return;
         }
         let em = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
-        sala.contar(em, [corpo[0], corpo[1]], packet.len());
-        if !(12..=8192).contains(&corpo.len()) {
-            if corpo[1] == 0x97 {
-                sala.respondido(em, corpo);
-                sala.guardar(em, packet, 400);
-            }
-            return;
-        }
-        let grupo = corpo[1] == 0x97;
-        if grupo && matches!(corpo[0], 0x02 | 0x0B | 0x15 | 0x16 | 0x1D) {
-            return;
-        }
-        let tem = |v: u32| v > 0xFFFF && corpo[2..].windows(4).any(|w| w == v.to_le_bytes());
-        let cita = grupo || tem(chave) || tem(sala.masmorra as u32) || tem(sala.lider as u32);
-        let mut fichas = join_requests(packet);
-        let certa = !fichas.is_empty();
-        if !certa && cita {
-            fichas = loose_requests(&corpo[2..]);
-        }
-        if grupo && fichas.is_empty() {
-            fichas = named_players(&corpo[2..]);
-            fichas.retain(|(n, _)| *n != sala.titulo);
-        }
-        // Many at once is a list of rooms to join, not requests for yours.
-        if cita && fichas.len() <= if grupo { 12 } else { 3 } {
-            for (nome, ficha) in &fichas {
-                let mut ficha = ficha.clone();
-                self.data_storage.complete_from_seen(nome, &mut ficha);
-                sala.pediu(nome.clone(), ficha, em);
-            }
-        }
-        // Spawns and fights (`xx 36`, `xx 38`) name everyone around you.
-        let mundo = matches!(corpo[1], 0x36 | 0x38);
-        if grupo {
-            if fichas.is_empty() {
-                sala.respondido(em, corpo);
-            }
-            sala.guardar(em, packet, 400);
-        } else if !mundo && (!fichas.is_empty() || (cita && has_name(&corpo[2..])) || !named_players(&corpo[2..]).is_empty()) {
-            sala.guardar(em, packet, 160);
+        let mut sala = self.data_storage.sala.lock();
+        match (op, resto) {
+            (0x07, _) => match join_request(resto) {
+                Some((chave, nome, ficha)) if sala.chave == Some(chave) => sala.pediu(nome, ficha, em),
+                Some(_) => {}
+                None => sala.guardar(em, packet),
+            },
+            (0x09, [0, 0]) => sala.respondeu(em),
+            _ => sala.guardar(em, packet),
         }
     }
 
@@ -3391,7 +3361,7 @@ fn parse_party_roster_at(data: &[u8], at: usize) -> Option<Roster> {
     if !(1..=120).contains(&name_len) {
         return None;
     }
-    let title = std::str::from_utf8(data.get(o..o + name_len)?).ok()?.to_string();
+    std::str::from_utf8(data.get(o..o + name_len)?).ok()?;
     o += name_len;
 
     let party_size = *data.get(o)? as usize;
@@ -3467,7 +3437,7 @@ fn parse_party_roster_at(data: &[u8], at: usize) -> Option<Roster> {
     if members.is_empty() {
         return None;
     }
-    Some(Roster { title, party_key, leader_dbid, members, complete, dungeon_id, name_fields })
+    Some(Roster { party_key, leader_dbid, members, complete, dungeon_id, name_fields })
 }
 
 /// The member a `0B 97` join notice names, if `packet` is one.
@@ -3495,132 +3465,30 @@ fn party_join(packet: &[u8]) -> Option<(String, crate::combat::data_storage::Par
     Some((name, member))
 }
 
-/// Every whole player record in a packet: `<dbid u64> <name len> <name>
-/// <class> <level> <gear score> ... <world> ... <combat power>`, each field in
-/// the range a player's can have.
-fn join_requests(packet: &[u8]) -> Vec<(String, crate::combat::data_storage::PartyMember)> {
-    let at = usize::try_from(read_varint(packet, 0).length).unwrap_or(0) + 2;
-    let Some(body) = packet.get(at..) else { return Vec::new() };
-    let (mut out, mut i) = (Vec::new(), 0);
-    while i + 9 < body.len() {
-        let dbid = u64::from_le_bytes(body[i..i + 8].try_into().unwrap());
-        let len = body[i + 8] as usize;
-        let ficha = ((1000..=2999).contains(&(dbid >> 48)) && dbid & 0xFFFF_FFFF_FFFF != 0 && (1..=40).contains(&len))
-            .then(|| roster_member_at(body, i + 9, len, 0, dbid))
-            .flatten()
-            .filter(|(_, m, _, _)| m.job.is_some() && m.level <= 100 && (100..=20_000).contains(&m.gear_score) && (1_000..=5_000_000).contains(&m.combat_power));
-        match ficha {
-            Some((nome, m, _, fim)) => {
-                out.push((nome, m));
-                i = fim;
-            }
-            None => i += 1,
-        }
-    }
-    out
-}
-
-/// A length-prefixed name at `o`: letters and digits of 2 to 40 bytes, as the
-/// game's names are, and not a stray byte or two of ASCII.
-fn name_at(b: &[u8], o: usize) -> Option<(String, usize)> {
-    let len = *b.get(o)? as usize;
-    if !(3..=40).contains(&len) {
+/// Who asks to join, from the body of a `07 97` past its opcode:
+/// `<party key u32> <dbid u64> <class u32> <level u32> <gear score u32>
+/// <name len u8> <name> <world u16> <u32 0> <combat power u64> <1> <until, unix
+/// ms u64>`. Read on 2026-12-26 from four requests, each class and combat
+/// power as the game's own prompt showed them.
+fn join_request(b: &[u8]) -> Option<(u32, String, crate::combat::data_storage::PartyMember)> {
+    let u32_at = |i: usize| b.get(i..i + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap()));
+    let u64_at = |i: usize| b.get(i..i + 8).map(|x| u64::from_le_bytes(x.try_into().unwrap()));
+    let dbid = u64_at(4)?;
+    let fim = 25 + usize::from(*b.get(24)?);
+    let nome: String = std::str::from_utf8(b.get(25..fim)?).ok()?.chars().filter(|c| c.is_alphanumeric()).collect();
+    let (level, gear_score, combat_power) = (u32_at(16)?, u32_at(20)?, u64_at(fim + 6)?);
+    if nome.is_empty() || !(1000..=2999).contains(&(dbid >> 48)) || !(1..=200).contains(&level) || gear_score > 1_000_000 || combat_power > 100_000_000 {
         return None;
     }
-    let nome = std::str::from_utf8(b.get(o + 1..o + 1 + len)?).ok()?;
-    (nome.chars().all(char::is_alphanumeric) && nome.chars().any(char::is_alphabetic)).then(|| (nome.to_string(), o + 1 + len))
-}
-
-/// The players a packet names, when the rest of their record is not read: a
-/// name right after its dbid, or with a world id soon after it. The class and
-/// numbers stay unknown, except a combat power that is the only one it can be.
-fn named_players(b: &[u8]) -> Vec<(String, crate::combat::data_storage::PartyMember)> {
-    let world = |i: usize| b.get(i..i + 2).map(|x| u16::from_le_bytes(x.try_into().unwrap())).filter(|w| (1000..=2999).contains(w));
-    let (mut out, mut o) = (Vec::new(), 0);
-    while o < b.len() {
-        let Some((nome, fim)) = name_at(b, o) else { o += 1; continue };
-        let dbid = o.checked_sub(8).filter(|&d| world(d + 6).is_some() && b[d..d + 6] != [0; 6]).map(|d| u64::from_le_bytes(b[d..d + 8].try_into().unwrap()));
-        let Some(server_id) = dbid.map(|d| (d >> 48) as u16).or_else(|| (fim..fim + 24).find_map(world)) else { o += 1; continue };
-        let mut powers = (fim..fim + 64).filter_map(|k| {
-            let v = u64::from_le_bytes(b.get(k..k + 8)?.try_into().ok()?);
-            (30_000..=2_000_000).contains(&v).then_some(v as i64)
-        });
-        let combat_power = match (powers.next(), powers.next()) { (Some(p), None) => p, _ => 0 };
-        let (job, level, gear_score) = class_level_gs(b, fim);
-        out.push((nome, crate::combat::data_storage::PartyMember { server_id, dbid: dbid.unwrap_or(0), combat_power, job, level, gear_score, ..Default::default() }));
-        o = fim;
-    }
-    out
-}
-
-/// The class, level and gear score of a player named just before `fim`, each
-/// 0 or None when not told apart. The class is the u32 right after the name in
-/// every record known (rosters, spawns); else a class next to a level, as two
-/// u32 or two bytes. The gear score follows the level, or its own marker.
-fn class_level_gs(b: &[u8], fim: usize) -> (Option<crate::entity::job_class::JobClass>, i32, i32) {
-    use crate::entity::job_class::JobClass;
-    let rest = b.get(fim..).unwrap_or_default();
-    let u32_at = |i: usize| rest.get(i..i + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap()));
-    let perfil = crate::combat::death_recap::profile(rest);
-    let (mut job, mut level, mut gs) = (perfil.class, perfil.level.unwrap_or(0) as i32, perfil.gear_score.unwrap_or(0) as i32);
-    let nivel = |v: u32| (20..=60).contains(&v) && !(5..=36).contains(&v);
-    let par = (0..32).find_map(|i| {
-        let (x, y) = (u32_at(i)?, u32_at(i + 4)?);
-        if nivel(y) { JobClass::from_roster_class(x).map(|j| (j, y, i + 8)) } else if nivel(x) { JobClass::from_roster_class(y).map(|j| (j, x, i + 8)) } else { None }
-    }).or_else(|| (0..32).find_map(|i| {
-        let (x, y) = (u32::from(*rest.get(i)?), u32::from(*rest.get(i + 1)?));
-        if nivel(y) { JobClass::from_roster_class(x).map(|j| (j, y, i + 2)) } else if nivel(x) { JobClass::from_roster_class(y).map(|j| (j, x, i + 2)) } else { None }
-    }));
-    if job.is_none() {
-        job = par.map(|p| p.0);
-    }
-    if level == 0 {
-        // The level right after a class that follows the name.
-        let depois = u32_at(4).filter(|v| nivel(*v)).map(|v| (v, 8)).or(par.map(|p| (p.1, p.2)));
-        if let Some((v, em)) = depois {
-            level = v as i32;
-            if gs == 0 {
-                gs = u32_at(em).filter(|v| (500..=9_999).contains(v)).unwrap_or(0) as i32;
-            }
-        }
-    }
-    (job, level, gs)
-}
-
-fn has_name(b: &[u8]) -> bool {
-    (0..b.len()).any(|o| name_at(b, o).is_some())
-}
-
-/// Player records whose fields are not where a roster has them: a name, then
-/// within a few bytes class and level (either first), the gear score after
-/// them and the combat power after that. The world comes from the dbid, right
-/// before the name or anywhere earlier in the packet's reach.
-fn loose_requests(b: &[u8]) -> Vec<(String, crate::combat::data_storage::PartyMember)> {
-    use crate::entity::job_class::JobClass;
-    let u32_at = |i: usize| b.get(i..i + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap()));
-    let world = |i: usize| b.get(i..i + 2).map(|x| u16::from_le_bytes(x.try_into().unwrap())).filter(|w| (1000..=2999).contains(w));
-    let (mut out, mut o) = (Vec::new(), 0);
-    while o < b.len() {
-        let Some((nome, fim)) = name_at(b, o) else { o += 1; continue };
-        let ficha = (fim..fim + 24).find_map(|i| {
-            let (x, y) = (u32_at(i)?, u32_at(i + 4)?);
-            let (classe, nivel) = if (5..=36).contains(&x) && (10..=100).contains(&y) { (x, y) } else if (5..=36).contains(&y) && (10..=100).contains(&x) { (y, x) } else { return None };
-            // The 45 of a level can pass for no class, so the pair is told apart.
-            let job = JobClass::from_roster_class(classe)?;
-            let gs_em = (i + 8..i + 20).find(|&k| u32_at(k).is_some_and(|v| (500..=20_000).contains(&v)))?;
-            let power_em = (gs_em + 4..gs_em + 40).find(|&k| u32_at(k).is_some_and(|v| (20_000..=2_000_000).contains(&v)) && b.get(k + 4..k + 8).is_none_or(|z| z == [0; 4]))?;
-            let dbid = o.checked_sub(8).filter(|&d| world(d + 6).is_some()).map(|d| u64::from_le_bytes(b[d..d + 8].try_into().unwrap()));
-            let server_id = dbid.map(|d| (d >> 48) as u16).or_else(|| (fim..power_em).find_map(world)).unwrap_or(0);
-            Some((crate::combat::data_storage::PartyMember {
-                level: nivel as i32, gear_score: u32_at(gs_em)? as i32, combat_power: i64::from(u32_at(power_em)?), server_id, dbid: dbid.unwrap_or(0), job: Some(job), ..Default::default()
-            }, power_em + 4))
-        });
-        match ficha {
-            Some((m, proximo)) => { out.push((nome, m)); o = proximo; }
-            None => o += 1,
-        }
-    }
-    out
+    Some((u32_at(0)?, nome, crate::combat::data_storage::PartyMember {
+        level: level as i32,
+        gear_score: gear_score as i32,
+        combat_power: combat_power as i64,
+        server_id: (dbid >> 48) as u16,
+        dbid,
+        job: crate::entity::job_class::JobClass::from_roster_class(u32_at(12)?),
+        ..Default::default()
+    }))
 }
 
 /// A member marked Ready: bit 0x02 of the mask byte before the slot in a
@@ -4436,7 +4304,6 @@ fn player_spawn_at(data: &[u8], offset_after_opcode: usize) -> Option<(i32, Stri
 
 /// A party roster as `StreamProcessor::scan_party_roster` reads it.
 struct Roster {
-    title: String,
     party_key: u32,
     /// The party leader's `dbid` (0 when the header has none).
     leader_dbid: u64,
@@ -4979,31 +4846,6 @@ mod tests {
         stray.extend_from_slice(&5u64.to_le_bytes());
         stray.push(0x01);
         assert_eq!(ready_mark(&stray), None, "no server id in the dbid");
-    }
-
-    /// Kinho HUD: a request read by its record, in any party packet.
-    #[test]
-    fn a_request_to_join_is_read_by_its_record() {
-        let ficha = |nome: &str, dbid: u64, classe: u32, gs: u32, power: u64| {
-            let mut b = dbid.to_le_bytes().to_vec();
-            b.push(nome.len() as u8);
-            b.extend(nome.as_bytes());
-            for v in [classe, 45, gs] { b.extend(v.to_le_bytes()); }
-            b.extend([0, 0, 0]);
-            b.extend(((dbid >> 48) as u16).to_le_bytes());
-            b.extend(((dbid >> 48) as u16).to_le_bytes());
-            b.push(1);
-            b.extend(power.to_le_bytes());
-            b
-        };
-        let pacote = |op: u8, corpo: &[u8]| { let mut p = vec![(corpo.len() + 2 + 1 + 3) as u8, op, 0x97]; p.extend(corpo); p };
-        let mut corpo = vec![0x05, 0, 0, 0];
-        corpo.extend(ficha("Nephisss", 1304u64 << 48 | 77, 9, 2796, 195_600));
-        corpo.extend([0, 0, 7]);
-        corpo.extend(ficha("メSmメ", 1310u64 << 48 | 78, 25, 2673, 144_900));
-        let l = join_requests(&pacote(0x21, &corpo));
-        assert_eq!(l.iter().map(|(n, m)| (&n[..], m.gear_score, m.combat_power, m.server_id)).collect::<Vec<_>>(), [("Nephisss", 2796, 195_600, 1304), ("メSmメ", 2673, 144_900, 1310)]);
-        assert!(join_requests(&[9, 0x21, 0x97, 1, 0, 0]).is_empty());
     }
 
     /// The roster's mask byte says who is Ready (0x0e) and who not (0x0c),
