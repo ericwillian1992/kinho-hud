@@ -1,4 +1,4 @@
-const idJ = new URLSearchParams(location.search).get('id'), [id, solta] = idJ.split(':'), inteiro = !!solta || id === 'inimigos', $ = i => document.getElementById(i);
+const idJ = window.ID_OBS_PAINEL || new URLSearchParams(location.search).get('id'), [id, solta] = idJ.split(':'), inteiro = !!solta || id === 'inimigos', $ = i => document.getElementById(i);
 const zoom = z => { document.documentElement.style.zoom = z; };
 let Sk = null; if (id === 'inimigos') document.body.classList.add('livre', 'inteiro');
 hud.info().then(async i => { if (id === 'skills') { const c = await hud.catalogo('skills'); $('c').className = 'barra'; Sk = new Skills($('c'), c.icones, solta); document.body.classList.add('livre', 'icones'); if (inteiro) document.body.classList.add('inteiro'); setInterval(() => Sk.passo(), 100); }

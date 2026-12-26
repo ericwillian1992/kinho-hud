@@ -1,0 +1,5 @@
+:root.obs{color-scheme:normal;background:transparent!important}.obs body{background:transparent!important}
+.obs.fora body,.obs.vago body{visibility:hidden}.obs.vago .livre header{visibility:hidden}
+.obs #x,.obs #canto{display:none}.obs header,.obs .inteiro main{cursor:default}
+.obs .icones section{inset:9px}.obs .livre header{display:none}.obs .livre section{inset:7px}
+@supports not (color:color-mix(in srgb,red,blue)){.obs .d>i{background:var(--c);opacity:.35}}

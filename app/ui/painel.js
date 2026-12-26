@@ -12,7 +12,7 @@ function novaVersao(s) {
   $('versao').replaceChildren('Versão ' + s.versao + ' ', tem ? '' : el('button', { className: 'elo', disabled: s.fase === 'procurando', onclick: () => hud.enviar('procurar') }, 'Procurar atualização'), !tem && s.texto ? el('span', {}, s.texto) : '');
 }
 function menu() {
-  $('menu').replaceChildren(...[...I.mods, { id: 'geral', nome: 'Ajustes gerais' }].map(m => el('button', { className: m.id === sel ? 'sel' : '', onclick: () => { sel = localStorage.sel = m.id; montar(); } }, m.nome, m.id === 'geral' ? '' : el('span', { className: 'ponto' + (I.cfg.mod[m.id].ligado ? ' on' : ''), title: I.cfg.mod[m.id].ligado ? 'Ligado' : 'Desligado' }))));
+  $('menu').replaceChildren(...[...I.mods, { id: 'obs', nome: 'OBS' }, { id: 'geral', nome: 'Ajustes gerais' }].map(m => el('button', { className: m.id === sel ? 'sel' : '', onclick: () => { sel = localStorage.sel = m.id; montar(); } }, m.nome, m.id === 'geral' || m.id === 'obs' ? '' : el('span', { className: 'ponto' + (I.cfg.mod[m.id].ligado ? ' on' : ''), title: I.cfg.mod[m.id].ligado ? 'Ligado' : 'Desligado' }))));
 }
 function campo(o, v, muda) {
   const dica = o.dica ? el('small', {}, o.dica) : '';
@@ -39,6 +39,7 @@ function campo(o, v, muda) {
 function montar() {
   menu(); C.replaceChildren();
   if (sel === 'geral') return geral();
+  if (sel === 'obs') return telaObs();
   const m = I.mods.find(x => x.id === sel) || I.mods[0], c = I.cfg.mod[m.id]; sel = m.id;
   C.append(el('div', { className: 'topo' }, el('h2', {}, m.nome), el('button', { className: 'btn' + (c.ligado ? '' : ' p'), onclick: () => { c.ligado = !c.ligado; hud.enviar('ligar', m.id, c.ligado); montar(); } }, c.ligado ? 'Desligar' : 'Ligar')), el('p', { className: 'desc' }, m.descricao));
 if (m.usaMotor) C.append(el('div', { id: 'motor', className: 'motor' }, el('span', { id: 'motorT' }), el('button', { id: 'motorB', className: 'btn p', hidden: true, onclick: () => hud.enviar('npcap') }, 'Baixar o Npcap')));
@@ -53,6 +54,23 @@ if (m.usaMotor) C.append(el('div', { id: 'motor', className: 'motor' }, el('span
   PS = null; vivo();
 }
 let PS = null, IC = null; hud.catalogo('skills').then(c => { IC = c?.icones; }); setInterval(() => PS?.passo(), 100);
+// Um link por painel. Na lista, a fonte ja aberta no OBS aparece marcada.
+function telaObs() {
+  const g = (k, o) => campo(o, I.cfg[k], v => { I.cfg[k] = v; hud.enviar('geral', k, v); if (k === 'obs') montar(); }), L = el('div', { id: 'obsL' });
+  C.append(el('h2', {}, 'Painéis no OBS'), el('p', { className: 'desc' }, 'Cada painel tem o seu link. No OBS, adicione uma fonte Navegador, cole o link e use a largura e a altura indicadas. Só entra na live o que você adicionar, mesmo que esteja desligado no jogo.'),
+    g('obs', { nome: 'Links ligados', tipo: 'liga', dica: 'Funcionam só neste PC, com o Kinho HUD aberto.' }), L);
+  if (I.cfg.obs) C.append(g('obsFundo', { nome: 'Fundo dos painéis no OBS', tipo: 'faixa', min: 0, max: 100 }),
+    el('h3', {}, 'Para colocar no lugar'), el('p', { className: 'desc' }, 'Alguns painéis ficam invisíveis enquanto não há o que mostrar. O botão marca as bordas de todos no OBS por 30 segundos.'), el('p', {}, el('button', { className: 'btn', onclick: () => hud.enviar('obs-marcar') }, 'Mostrar bordas no OBS')),
+    el('h3', {}, 'Se um painel aparecer duas vezes'), el('p', { className: 'desc' }, 'Isso acontece quando o OBS grava a tela inteira. Ligue "Esconder os painéis nas gravações" nos Ajustes gerais ou use Captura de jogo.'));
+  hud.obs().then(listaObs);
+}
+function listaObs(s) {
+  const L = $('obsL'); if (!L) return; if (!I.cfg.obs) { L.replaceChildren(); return; }
+  L.replaceChildren(s.erro ? el('p', { className: 'nota' }, s.erro) : '', ...s.links.map(x => el('div', { className: 'item' }, el('div', {}, x.nome, s.abertos.includes(x.id) ? el('span', { className: 'noObs' }, 'aberto no OBS') : '', el('small', {}, `Largura ${Math.round(x.tamanho[0] * 1.5)}, altura ${Math.round(x.tamanho[1] * 1.5)}`), el('code', {}, x.link)),
+    el('button', { className: 'btn', onclick: e => { hud.enviar('obs-copiar', x.id); e.target.textContent = 'Copiado'; setTimeout(() => { e.target.textContent = 'Copiar link'; }, 1500); } }, 'Copiar link'))),
+    s.links.some(x => x.id.startsWith('skills')) ? '' : el('p', { className: 'desc' }, 'As skills aparecem aqui depois que você escolher alguma na aba Skills.'));
+}
+hud.ouvir('obs', listaObs);
 function geral() {
   const g = (k, o) => campo(o, k === 'tela' ? I.telaAtual : I.cfg[k], v => { I.cfg[k] = v; if (k === 'tela') I.telaAtual = v; hud.enviar('geral', k, v); });
   C.append(el('h2', {}, 'Ajustes gerais'), el('p', { className: 'desc' }, 'Use o jogo em modo janela sem borda. Os painéis acompanham a janela dele. Em tela cheia exclusiva eles podem ficar atrás do jogo.'),

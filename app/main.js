@@ -1,6 +1,6 @@
 const { shell, clipboard, app, BrowserWindow, ipcMain, screen, globalShortcut, Tray, Menu, nativeImage, desktopCapturer, session, Notification, net } = require('electron');
 const fs = require('fs'), path = require('path');
-const leitor = require('./lib/leitor'), criarMotor = require('./lib/motor'), criarIcones = require('./lib/icones'), atualizacao = require('./lib/atualizar');
+const leitor = require('./lib/leitor'), criarMotor = require('./lib/motor'), criarIcones = require('./lib/icones'), criarObs = require('./lib/obs'), atualizacao = require('./lib/atualizar');
 if (!app.requestSingleInstanceLock()) app.quit();
 
 // ---------- modulos: cada pasta em /modulos vira uma funcao do app
@@ -18,7 +18,7 @@ let cfg, salvarT;
 const salvar = () => { clearTimeout(salvarT); salvarT = setTimeout(gravar, 400); };
 const gravar = () => { if (!cfg) return; clearTimeout(salvarT); fs.writeFileSync(ARQ(), JSON.stringify(cfg, null, 2)); };
 function carregar() {
-  cfg = { fixo: false, visivel: true, menuJogo: true, opacidade: 88, escala: 100, ocultarGravacao: false, tela: null, intervalo: 1, mod: {}, ...json(ARQ(), {}) }; delete cfg.travado;
+  cfg = { fixo: false, visivel: true, menuJogo: true, obs: true, obsFundo: 88, opacidade: 88, escala: 100, ocultarGravacao: false, tela: null, intervalo: 1, mod: {}, ...json(ARQ(), {}) }; delete cfg.travado;
   MODS.forEach((m, i) => {
     const c = cfg.mod[m.id] = { ligado: true, rel: null, tam: 100, regioes: {}, opcoes: {}, ...cfg.mod[m.id] };
     for (const o of m.opcoes || []) if (c.opcoes[o.id] === undefined) c.opcoes[o.id] = o.padrao;
@@ -34,7 +34,7 @@ const MENU = { id: 'menu', pai: 'menu', nome: 'Menu', livre: true, menu: true, t
 const paineis = () => [...MODS.flatMap(m => [m, ...extras(m)]), ...(cfg.menuJogo ? (conf('menu'), [MENU]) : [])];
 const aberto = m => !!m.pai || (cfg.mod[m.id].ligado && !m.vazio?.(cfg.mod[m.id].opcoes));
 const medida = m => typeof m.tamanho === 'function' ? m.tamanho(cfg.mod[m.id].opcoes) : m.tamanho;
-let painel, captura, calib, tray, motor, atu; const jan = {}, vivos = {}, ultimo = {};
+let painel, captura, calib, tray, motor, atu, obs; const jan = {}, vivos = {}, ultimo = {};
 const pre = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false };
 const tela = () => screen.getAllDisplays().find(d => String(d.id) === String(cfg.tela)) || screen.getPrimaryDisplay();
 const icone = () => nativeImage.createFromPath(path.join(__dirname, 'ui', 'icone.png'));
@@ -222,7 +222,20 @@ function pacote() {
   const mods = MODS.map(m => { let e = {}; try { e = cfg.mod[m.id].ligado ? vivos[m.id].estado() : {}; } catch (x) { e = { erro: x.message }; } return { id: m.id, estado: e }; });
   return { meuPower: cfg.mod.inimigos?.opcoes.meupower, fixo: cfg.fixo, menuAberto, menuLado, ligado: Object.fromEntries(MODS.map(m => [m.id, cfg.mod[m.id].ligado])), naTela: MODS.map(m => ({ id: m.id, nome: m.nome, on: cfg.mod[m.id].ligado && (aberto(m) || extras(m).length > 0) })), zoom: Object.fromEntries(paineis().map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
 }
-function mandar() { const p = pacote(); for (const j of [painel, ...Object.values(jan)]) if (j && !j.isDestroyed()) j.webContents.send('estado', p); }
+// Os paineis do OBS nao dependem do que esta ligado no jogo: cada fonte pede o seu.
+const paraObs = () => MODS.flatMap(m => {
+  const o = cfg.mod[m.id].opcoes, L = m.janelas ? m.janelas({ ...o, itens: (o.itens || []).map(x => ({ ...x, fora: false })) }) : [];
+  return [...(m.vazio?.({ ...o, barraFora: false }) ? [] : [{ id: m.id, nome: m.janelas ? m.nome + ' (barra)' : m.nome, tamanho: m.janelas ? [medida(m)[0], medida(m)[1] - 28] : medida(m) }]), ...L.map(x => ({ id: x.id, nome: x.nome, tamanho: x.tamanho }))];
+});
+function estadoObs(id) {
+  let e = {}; try { e = vivos[id].estado(); } catch (x) { e = {}; }
+  const base = require('url').pathToFileURL(path.join(app.getPath('userData'), 'imagens')).href + '/';
+  return JSON.parse(JSON.stringify({ fundo: cfg.obsFundo, estado: e }, (_, v) => typeof v === 'string' && v.startsWith(base) ? '/imagens/' + v.slice(base.length) : v));
+}
+ipcMain.handle('obs', () => obs.situacao());
+ipcMain.on('obs-marcar', () => { obs.marcar(30); setTimeout(() => obs.mandar(), 30100); });
+ipcMain.on('obs-copiar', (_, id) => { const l = obs.situacao().links.find(x => x.id === id); if (l) clipboard.writeText(l.link); });
+function mandar() { obs?.mandar(); const p = pacote(); for (const j of [painel, ...Object.values(jan)]) if (j && !j.isDestroyed()) j.webContents.send('estado', p); }
 ipcMain.handle('info', () => ({
   mods: MODS.map(m => ({ id: m.id, pasta: m.pasta, nome: m.nome, descricao: m.descricao, usaMotor: !!m.usaMotor, regioes: m.regioes, opcoes: m.opcoes || [], acoes: m.acoes || [] })),
   atualizacao: atu.estado(), cfg, telas: screen.getAllDisplays().map((d, i) => ({ id: String(d.id), nome: `Tela ${i + 1} (${Math.round(d.size.width * d.scaleFactor)}×${Math.round(d.size.height * d.scaleFactor)})` })), telaAtual: String(tela().id), historico: json(HIST(), []), pacote: pacote(),
@@ -235,7 +248,7 @@ ipcMain.handle('diagnostico', () => {
 });
 ipcMain.on('npcap', () => shell.openExternal('https://npcap.com/#download'));
 ipcMain.on('ligar', (_, id, v) => { cfg.mod[id].ligado = v; const m = MODS.find(x => x.id === id); if (v) m.reabrir?.(cfg.mod[id].opcoes); salvar(); acertar(true); mandar(); });
-ipcMain.on('geral', (_, k, v) => { cfg[k] = v; salvar(); if (k === 'tela' && captura) abrirCaptura(); if (k === 'intervalo') ritmo(); if (k === 'menuJogo') acertar(); aplicar(); });
+ipcMain.on('geral', (_, k, v) => { cfg[k] = v; salvar(); if (k === 'tela' && captura) abrirCaptura(); if (k === 'intervalo') ritmo(); if (k === 'menuJogo') acertar(); if (k === 'obs') v ? obs.ligar() : obs.desligar(); aplicar(); });
 ipcMain.on('acao', (_, m, a) => { vivos[m]?.acao?.(a); mandar(); });
 ipcMain.on('calibrar', (_, m, r) => calibrar(m, r));
 ipcMain.on('apagar-regiao', (_, m, r) => { delete cfg.mod[m].regioes[r]; delete ultimo[m + '.' + r]; salvar(); mandar(); });
@@ -262,16 +275,18 @@ app.whenReady().then(() => {
   const imagem = criarIcones({ pasta: path.join(app.getPath('userData'), 'imagens'), buscar: (u, o) => net.fetch(u, o), aoChegar: () => mandar() });
   for (const m of MODS) vivos[m.id] = m.criar({
     imagem,
-    motor: () => motor?.situacao(), opcoes: () => cfg.mod[m.id].opcoes, meuPower: () => +cfg.mod.inimigos?.opcoes.meupower || null, salvar, refazer: () => { acertar(true); mandar(); }, mudou: () => { mudou.t ||= setTimeout(() => { mudou.t = 0; const p = pacote(); for (const [id, j] of Object.entries(jan)) if (id.split(':')[0] === m.id && !j.isDestroyed()) j.webContents.send('estado', p); }, 40); }, temRegiao: r => !!cfg.mod[m.id].regioes[r], avisar, enviar: x => { const j = jan[m.id]; if (j && !j.isDestroyed()) j.webContents.send('evento', x); },
+    motor: () => motor?.situacao(), opcoes: () => cfg.mod[m.id].opcoes, meuPower: () => +cfg.mod.inimigos?.opcoes.meupower || null, salvar, refazer: () => { acertar(true); mandar(); }, mudou: () => { mudou.t ||= setTimeout(() => { mudou.t = 0; obs.mandar(m.id); const p = pacote(); for (const [id, j] of Object.entries(jan)) if (id.split(':')[0] === m.id && !j.isDestroyed()) j.webContents.send('estado', p); }, 40); }, temRegiao: r => !!cfg.mod[m.id].regioes[r], avisar, enviar: x => { obs.evento(m.id, x); const j = jan[m.id]; if (j && !j.isDestroyed()) j.webContents.send('evento', x); },
     historico: x => { const h = json(HIST(), []); h.unshift({ modulo: m.id, ...x }); fs.writeFileSync(HIST(), JSON.stringify(h.slice(0, 500), null, 1)); painel?.webContents.send('historico', h.slice(0, 500)); },
   });
+  obs = criarObs({ versao: json(path.join(__dirname, 'versao.json'), {}).versao || '0', paineis: paraObs, estado: estadoObs, catalogo: () => MODS.find(m => m.id === 'skills').catalogo().icones, imagens: path.join(app.getPath('userData'), 'imagens'), aoMudar: () => { if (painel && !painel.isDestroyed()) painel.webContents.send('obs', obs.situacao()); } });
+  if (cfg.obs) obs.ligar();
   atu = atualizacao.criar({
     pasta: path.join(app.getPath('userData'), 'atualizacao'), buscar: (u, o) => net.fetch(u, o),
     aoMudar: s => { if (painel && !painel.isDestroyed()) painel.webContents.send('atualizacao', s); tray?.setToolTip(s.fase === 'disponivel' ? 'Kinho HUD: versão ' + s.nova + ' disponível' : 'Kinho HUD'); },
-    antesDeTrocar: () => { gravar(); motor.fechar(); }, reabrir: () => { app.relaunch(); app.exit(0); },
+    antesDeTrocar: () => { gravar(); motor.fechar(); obs.desligar(); }, reabrir: () => { app.relaunch(); app.exit(0); },
   });
   setTimeout(() => atu.deuCerto(), 12000); setTimeout(() => atu.procurar(), 3000); setInterval(() => atu.procurar(), 36e5);
-  motor = criarMotor({ modo: () => cfg.mod.dps?.opcoes.modo || 'allTargets', aoRec: l => { for (const v of Object.values(vivos)) v.aoRec?.(l); }, aoSaque: s => { for (const v of Object.values(vivos)) v.aoSaque?.(s); }, aoMouse: v => { mouseSolto = v; }, aoLer: d => { verJanela(d); meuPowerDoJogo(d.eu.power); for (const v of Object.values(vivos)) v.aoMotor?.(d); }, aoGolpes: l => { for (const [id, v] of Object.entries(vivos)) if (cfg.mod[id].ligado) v.aoGolpes?.(l); } }); motor.ligar();
+  motor = criarMotor({ modo: () => cfg.mod.dps?.opcoes.modo || 'allTargets', aoRec: l => { for (const v of Object.values(vivos)) v.aoRec?.(l); }, aoSaque: s => { for (const v of Object.values(vivos)) v.aoSaque?.(s); }, aoMouse: v => { mouseSolto = v; }, aoLer: d => { verJanela(d); meuPowerDoJogo(d.eu.power); for (const v of Object.values(vivos)) v.aoMotor?.(d); }, aoGolpes: l => { for (const [id, v] of Object.entries(vivos)) if (cfg.mod[id].ligado || obs.vendo(id)) v.aoGolpes?.(l); } }); motor.ligar();
   if (regioesAtivas().length) abrirCaptura(); acertar(); abrirPainel(); ritmo(); setInterval(mandar, 1000); setInterval(olharMouse, 50);
   tray = new Tray(icone().resize({ width: 16, height: 16 })); tray.setToolTip('Kinho HUD');
   tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir painel', click: abrirPainel }, { label: 'Mostrar / esconder no jogo', click: () => trocar('visivel') }, { label: 'Fixar / soltar painéis', click: () => trocar('fixo') }, { label: 'Voltar painéis para o lugar inicial', click: () => ipcMain.emit('posicoes') }, { type: 'separator' }, { label: 'Fechar o Kinho HUD', click: () => app.quit() }]));
@@ -279,5 +294,5 @@ app.whenReady().then(() => {
   globalShortcut.register('Control+Shift+H', () => trocar('visivel'));
   globalShortcut.register('Control+Shift+L', () => trocar('fixo'));
   globalShortcut.register('Control+Shift+F9', () => { vivos.contador?.acao('alternar'); mandar(); });
-  if (process.env.KH_TESTE) require(process.env.KH_TESTE)({ cfg, jan, painel: () => painel, calib: () => calib, calibrar, pacote, app, aplicar, atu });
+  if (process.env.KH_TESTE) require(process.env.KH_TESTE)({ cfg, jan, painel: () => painel, calib: () => calib, calibrar, pacote, obs, app, aplicar, atu });
 });

@@ -21,3 +21,5 @@ main{overflow:auto;padding:28px 34px 60px}main>div{max-width:680px}h2{font-size:
 #versao{margin-top:12px}#versao span{display:block}.elo{font:inherit;color:var(--ciano);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
 
 .previa{width:auto;max-width:480px}.previa .barra{padding:6px 11px 11px}.escolher{display:grid;grid-template-columns:1fr 1fr;gap:4px 22px;margin-top:8px}.escolher h4{grid-column:1/-1;margin:12px 0 2px;font-size:17px;color:var(--fraco)}.esc{display:flex;align-items:center;gap:9px;padding:3px 0}.esc img{width:32px;height:32px;border-radius:4px;flex:none}.esc span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tres{display:flex;flex:none;border:1px solid #3a475a;border-radius:6px;overflow:hidden}.tres button{font:600 14px BC;border:0;padding:5px 8px;background:var(--chapa);color:var(--fraco);cursor:pointer}.tres button.on{background:var(--ciano);color:#04121b}
+
+#obsL code{display:block;font:500 15px ui-monospace,Consolas,monospace;color:var(--ciano);user-select:text;margin-top:2px}.noObs{color:var(--verde);font-size:14px;margin-left:8px}

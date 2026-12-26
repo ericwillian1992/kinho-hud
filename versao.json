@@ -1,12 +1,11 @@
 {
- "versao": "0.8.1",
+ "versao": "0.9.0",
  "novidades": [
-  "O app reconhece o jogo de mais jeitos, para funcionar também quando ele é aberto pela Purple",
-  "Botão Copiar diagnóstico nos Ajustes gerais",
-  "Aviso quando o jogo está em tela cheia e esconde os painéis"
+  "Aba OBS: um link para cada painel, com fundo transparente",
+  "Escolha o que aparece na live, mesmo com o painel desligado no jogo"
  ],
  "arquivos": {
-  "LEIA-ME.txt": "0b8860ed76a4c75fc76b11901f11f838b9527947a2883fbcfc4fe53bac9994b5",
+  "LEIA-ME.txt": "95ee9dfb4ad16493cadebc8c36ebf21cba1d8ff1314d7f632c552647fc7a56b7",
   "dados/eventos.json": "a48a85013f526a185208b29a97fd1e970502d2c15093443becc461dfc9b09bdc",
   "dados/icones-skills.json": "54255e57997f24ae6966576bf2d6cd5ad4f8cf8dc80a369bf15dd62c49242cb4",
   "dados/itens.json": "9d95ae1a3a0d8875ef6d806debe98f9f6c0cbefcf2eecd0a37f4083e80dda90c",
@@ -17,7 +16,8 @@
   "lib/leitor.js": "e54327f788b1887cc81ef9e54e53e0bd44537757defa30ff530f668a736ba099",
   "lib/motor.js": "376a0c12c5bb323e63fa82f5351fa4bdcdcd76a7c4ffd2fd9a05ffa8af0627ac",
   "lib/numeros.js": "03b0010705848ee3358483564b3618034bfba5e1783362a5ddb8bf2e4d48ae81",
-  "main.js": "010c500b25f93929352c2fc821c2cbcc88e606b8fa02fd81a46e829adc173934",
+  "lib/obs.js": "adec4eaa2ff40e587db3c17026b3dc8e8a434d5c2facd82978f0f94d210eb0d4",
+  "main.js": "d548dc226147abc37d2586a59f9f2396e9c1f876a8163572e98c7a45d61023e1",
   "modulos/contador/modulo.js": "7403b4f36355108eadcb4ca940e87b41442a7fccde07ffeba9b84fe3fd5302ec",
   "modulos/costas/modulo.js": "6dc76ea021200dce76870dab5b0b49f57a101af4403f0680a189ab337ee8592f",
   "modulos/dps/modulo.js": "0983312cdf5273f96a89ae998d6251a163f45a4df5b5f0c8898442fb5f0f0bf1",
@@ -32,8 +32,8 @@
   "motor/dados/i18n/skills/en.json": "57d244905cb5556ce09960725ad66e09c42dcdf24d59b463ffbafb2a92a53aa7",
   "motor/dados/i18n/skills/pt.json": "cb528486e9fee4e01f2b95b92ad4fbf5009872988fcd8c18c2b4e6c45edace7e",
   "motor/kinho-motor.exe": "86dc213a494994f4202714cadbcd6aab0e4610229dcd43fee497a697a04e6996",
-  "package.json": "a4f525b43a6995522f1f310d402195789ec17fc14691bdb064c0096a01e5150a",
-  "preload.js": "902cf501609e743f1bc53d6c76edfb400619291926b1cba612a164f0c20a722c",
+  "package.json": "09e2f373e0b393bcdca1687efccd945a799c49cd4fe6b97c2e509b33720a5d74",
+  "preload.js": "dc428cc7abc95101b4e617a94e19d468c9bb30bc60c7d682ee6ae5838afb0be1",
   "publicar.py": "b83c493213a2aee169df435b0f53b82bde0437d008b2c0b0aba8556d692158b3",
   "teste.js": "e80c3cfb0a7b4ce469d538da2401eed0f6bb813902ae9a1674d05c6ada51634b",
   "ui/barlow-condensed-latin-500-normal.woff2": "460f141ec8f6c9a1516bfd2bd9fe71656246d7a9d04a0955faf53158d8970c4c",
@@ -59,14 +59,16 @@
   "ui/menu.css": "04bd401eab6f6d986da0db123031b436858ff601dfdc67ff70a5cc4a3e5f70db",
   "ui/menu.html": "06699baaf09fc7424bb7120b7722220ca277d4075034ceb111f5075469033c1b",
   "ui/menu.js": "675123a41b383faa29d413ede3a3b443736524db3659ef3a696550e51ff46137",
-  "ui/painel.css": "94e0076f753cda2c15e18fd1d00c1ef41d4bfa3cd7f18f60c9462fd57fe8be72",
+  "ui/obs.css": "daa8459bc788ed95b5c4104dc5357e80aa0947a6c7fce6f1eb07e6dfa503d7e6",
+  "ui/obs.js": "31111c254bbf71cde42ebce77eacd913a8a1504d41195363ac8e689310a89276",
+  "ui/painel.css": "57d27e51c8e158060b88267b13665c34f24b48892e44d68275c5ca283066d4ae",
   "ui/painel.html": "0eca9cfe48a2ff1f8524a6edde5af2cb02690f3cccbc21eb75c51358522f196b",
-  "ui/painel.js": "d121c9b14a845a3874a4f6d137a00e9b8ebf6ba4310a88bab0193ec1aae36528",
+  "ui/painel.js": "d3d1d264f0d0b41f37f4efbe56e8191e61071d5de3649b2bc4d640985b570c4a",
   "ui/preparo.js": "0a89b281dcbf0fe84b7f56c428fadd7a825d243abe0d5776ca69846fdf948eef",
   "ui/skills.js": "37d8439c2e70196851d6d27c3ee02bcbb3aa7eb8cbf52f3305fed99a59e227c1",
   "ui/telas.js": "1ae52d3a2a466a6cc054fdbe102a4263b0f2214bf58a2ff8e5236a7c51127142",
   "ui/widget.css": "1b2f25ebb6ad41b2c9240b39d15aa1b1082b4ba6463d6cbe3cc86abd1bc0ee74",
   "ui/widget.html": "85da1c2fdf1a42f59939eb3ca9b8d9f6ea0d03a05bd9352036c31b95d39eadb1",
-  "ui/widget.js": "18501d6c66cb9b33a2bf3e990a2493efd7be5900594236bb712442676dbfb8c9"
+  "ui/widget.js": "82dce1f2f76e4d4a8cadc53646baed9235cf9e917cd1f84b1fcf0f54715683e0"
  }
 }
