@@ -6,8 +6,10 @@ use super::data_storage::PartyMember;
 use std::collections::VecDeque;
 
 /// Unread party packets kept for the app's diagnosis, and how much of each.
-const GUARDA: usize = 30;
-const CORTE: usize = 220;
+const GUARDA: usize = 40;
+const CORTE: usize = 400;
+/// Of one kind of packet, so a frequent one does not push the others out.
+const POR_TIPO: usize = 5;
 
 #[derive(Debug, Clone)]
 pub struct Candidato {
@@ -67,7 +69,7 @@ impl Sala {
 
     /// Someone asked to join. Not one of the room, and nobody without a room.
     pub fn pediu(&mut self, nome: String, ficha: PartyMember, em: i64) {
-        if self.chave.is_none() || self.membros.iter().any(|(n, m)| *n == nome || m.dbid == ficha.dbid) {
+        if self.chave.is_none() || self.membros.iter().any(|(n, m)| *n == nome || (m.dbid == ficha.dbid && m.dbid != 0)) {
             return;
         }
         self.candidatos.retain(|c| c.nome != nome);
@@ -81,6 +83,14 @@ impl Sala {
         let hex: String = pacote.iter().take(CORTE).map(|b| format!("{b:02x}")).collect();
         if self.sobras.iter().any(|(_, h)| *h == hex) {
             return;
+        }
+        // The kind is the opcode: two bytes after a length of one or two.
+        let tipo = |h: &str| h.get(if pacote[0] > 127 { 4..8 } else { 2..6 }).map(str::to_string);
+        let novo = tipo(&hex);
+        if self.sobras.iter().filter(|(_, h)| tipo(h) == novo).count() >= POR_TIPO {
+            if let Some(i) = self.sobras.iter().position(|(_, h)| tipo(h) == novo) {
+                self.sobras.remove(i);
+            }
         }
         self.sobras.push_back((em, hex));
         if self.sobras.len() > GUARDA {

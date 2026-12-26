@@ -234,6 +234,9 @@ impl StreamProcessor {
                     for r in &regions {
                         self.scan_party_roster(&data[r.clone()]);
                     }
+                    for frame in walk.frames.iter().filter(|f| matches!(f.kind, super::framing::FrameKind::Packet)) {
+                        self.parse_join_request(frame.bytes(&data));
+                    }
                     i = end;
                 }
                 None => i += 1,
@@ -563,28 +566,45 @@ impl StreamProcessor {
         }
     }
 
-    /// Someone asking to join your room. No capture of that packet was at hand
-    /// when this was written (2026-12-26), so it is read by its shape: a packet
-    /// of the party family (`xx 97`) with a record as a roster has it. What is
-    /// not read is kept for the app's "Copiar diagnóstico".
+    /// Someone asking to join your room. The game shows one request at a time,
+    /// but each arrives as it is made. No capture of the packet was at hand
+    /// (2026-12-26), and a first reading that took only `xx 97` packets with a
+    /// record exactly as a roster has it missed them, so it is read by its
+    /// shape: a player's name with a class, a level and a combat power after
+    /// it, in a packet of the party family or one that names your room. What
+    /// could be one is kept for the app's "Copiar diagnóstico".
     fn parse_join_request(&self, packet: &[u8]) {
-        let Some((opcode, _)) = party_family(packet) else { return };
-        if matches!(opcode, 0x02 | 0x0B | 0x15 | 0x16 | 0x1D) {
+        if !(16..=4096).contains(&packet.len()) {
             return;
+        }
+        let mut sala = self.data_storage.sala.lock();
+        let Some(chave) = sala.chave else { return };
+        let length = read_varint(packet, 0);
+        let Some(corpo) = usize::try_from(length.length).ok().filter(|&n| n > 0).and_then(|at| packet.get(at..)) else { return };
+        if corpo.len() < 12 {
+            return;
+        }
+        let grupo = corpo[1] == 0x97;
+        if grupo && matches!(corpo[0], 0x02 | 0x0B | 0x15 | 0x16 | 0x1D) {
+            return;
+        }
+        let tem = |v: u32| v > 0xFFFF && corpo[2..].windows(4).any(|w| w == v.to_le_bytes());
+        let cita = grupo || tem(chave) || tem(sala.masmorra as u32) || tem(sala.lider as u32);
+        let mut fichas = join_requests(packet);
+        let certa = !fichas.is_empty();
+        if !certa && cita {
+            fichas = loose_requests(&corpo[2..]);
         }
         let em = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
-        let mut sala = self.data_storage.sala.lock();
-        if sala.chave.is_none() {
-            return;
-        }
-        let fichas = join_requests(packet);
         // Many at once is a list of rooms to join, not requests for yours.
-        if fichas.len() <= 5 {
-            for (nome, ficha) in fichas {
-                sala.pediu(nome, ficha, em);
+        if cita && fichas.len() <= if grupo { 12 } else { 3 } {
+            for (nome, ficha) in &fichas {
+                sala.pediu(nome.clone(), ficha.clone(), em);
             }
         }
-        sala.guardar(em, packet);
+        if grupo || !fichas.is_empty() || (cita && has_name(&corpo[2..])) {
+            sala.guardar(em, packet);
+        }
     }
 
     // ===== ODYLE ENERGY (0B 61, 0C 61) =====
@@ -3456,21 +3476,12 @@ fn party_join(packet: &[u8]) -> Option<(String, crate::combat::data_storage::Par
     Some((name, member))
 }
 
-/// The first opcode byte and the body of a packet of the party family (`xx 97`).
-fn party_family(packet: &[u8]) -> Option<(u8, &[u8])> {
-    let length = read_varint(packet, 0);
-    let at = usize::try_from(length.length).ok().filter(|&n| n > 0)?;
-    match packet.get(at..)? {
-        [op, 0x97, body @ ..] => Some((*op, body)),
-        _ => None,
-    }
-}
-
-/// Every whole player record in a party packet: `<dbid u64> <name len> <name>
+/// Every whole player record in a packet: `<dbid u64> <name len> <name>
 /// <class> <level> <gear score> ... <world> ... <combat power>`, each field in
 /// the range a player's can have.
 fn join_requests(packet: &[u8]) -> Vec<(String, crate::combat::data_storage::PartyMember)> {
-    let Some((_, body)) = party_family(packet) else { return Vec::new() };
+    let at = usize::try_from(read_varint(packet, 0).length).unwrap_or(0) + 2;
+    let Some(body) = packet.get(at..) else { return Vec::new() };
     let (mut out, mut i) = (Vec::new(), 0);
     while i + 9 < body.len() {
         let dbid = u64::from_le_bytes(body[i..i + 8].try_into().unwrap());
@@ -3485,6 +3496,53 @@ fn join_requests(packet: &[u8]) -> Vec<(String, crate::combat::data_storage::Par
                 i = fim;
             }
             None => i += 1,
+        }
+    }
+    out
+}
+
+/// A length-prefixed name at `o`: letters and digits of 2 to 40 bytes, as the
+/// game's names are, and not a stray byte or two of ASCII.
+fn name_at(b: &[u8], o: usize) -> Option<(String, usize)> {
+    let len = *b.get(o)? as usize;
+    if !(3..=40).contains(&len) {
+        return None;
+    }
+    let nome = std::str::from_utf8(b.get(o + 1..o + 1 + len)?).ok()?;
+    (nome.chars().all(char::is_alphanumeric) && nome.chars().any(char::is_alphabetic)).then(|| (nome.to_string(), o + 1 + len))
+}
+
+fn has_name(b: &[u8]) -> bool {
+    (0..b.len()).any(|o| name_at(b, o).is_some())
+}
+
+/// Player records whose fields are not where a roster has them: a name, then
+/// within a few bytes class and level (either first), the gear score after
+/// them and the combat power after that. The world comes from the dbid, right
+/// before the name or anywhere earlier in the packet's reach.
+fn loose_requests(b: &[u8]) -> Vec<(String, crate::combat::data_storage::PartyMember)> {
+    use crate::entity::job_class::JobClass;
+    let u32_at = |i: usize| b.get(i..i + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap()));
+    let world = |i: usize| b.get(i..i + 2).map(|x| u16::from_le_bytes(x.try_into().unwrap())).filter(|w| (1000..=2999).contains(w));
+    let (mut out, mut o) = (Vec::new(), 0);
+    while o < b.len() {
+        let Some((nome, fim)) = name_at(b, o) else { o += 1; continue };
+        let ficha = (fim..fim + 24).find_map(|i| {
+            let (x, y) = (u32_at(i)?, u32_at(i + 4)?);
+            let (classe, nivel) = if (5..=36).contains(&x) && (10..=100).contains(&y) { (x, y) } else if (5..=36).contains(&y) && (10..=100).contains(&x) { (y, x) } else { return None };
+            // The 45 of a level can pass for no class, so the pair is told apart.
+            let job = JobClass::from_roster_class(classe)?;
+            let gs_em = (i + 8..i + 20).find(|&k| u32_at(k).is_some_and(|v| (500..=20_000).contains(&v)))?;
+            let power_em = (gs_em + 4..gs_em + 40).find(|&k| u32_at(k).is_some_and(|v| (20_000..=2_000_000).contains(&v)) && b.get(k + 4..k + 8).is_none_or(|z| z == [0; 4]))?;
+            let dbid = o.checked_sub(8).filter(|&d| world(d + 6).is_some()).map(|d| u64::from_le_bytes(b[d..d + 8].try_into().unwrap()));
+            let server_id = dbid.map(|d| (d >> 48) as u16).or_else(|| (fim..power_em).find_map(world)).unwrap_or(0);
+            Some((crate::combat::data_storage::PartyMember {
+                level: nivel as i32, gear_score: u32_at(gs_em)? as i32, combat_power: i64::from(u32_at(power_em)?), server_id, dbid: dbid.unwrap_or(0), job: Some(job), ..Default::default()
+            }, power_em + 4))
+        });
+        match ficha {
+            Some((m, proximo)) => { out.push((nome, m)); o = proximo; }
+            None => o += 1,
         }
     }
     out
@@ -4870,9 +4928,6 @@ mod tests {
         let l = join_requests(&pacote(0x21, &corpo));
         assert_eq!(l.iter().map(|(n, m)| (&n[..], m.gear_score, m.combat_power, m.server_id)).collect::<Vec<_>>(), [("Nephisss", 2796, 195_600, 1304), ("メSmメ", 2673, 144_900, 1310)]);
         assert!(join_requests(&[9, 0x21, 0x97, 1, 0, 0]).is_empty());
-        let mut outro = pacote(0x21, &corpo);
-        outro[2] = 0x36;
-        assert!(join_requests(&outro).is_empty(), "the party family only");
     }
 
     /// The roster's mask byte says who is Ready (0x0e) and who not (0x0c),

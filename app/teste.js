@@ -31,7 +31,7 @@ oD.quem = 'todos'; passa(D, 500, eu(60), ami(10), fora(700)); a.equal(D.estado()
 a.deepEqual(m([[1e6 - 5000, null], [1e6 + 5000, 1e6 + 9000], [1e6 + 30000, null]]), { mortes: 2, caido: true }); a.deepEqual(m([[1e6 + 5000, 1e6 + 9000]]), { mortes: 1, caido: false });
 a.equal(m([[1e6 + 5000, null]], 1e6 + 9000).caido, true); a.equal(m([[1e6 + 5000, null]], 1e6 + 20000).caido, false); a.deepEqual(m(undefined), { mortes: 0, caido: false }); }
 { // a sala entra no lugar do DPS e sai no primeiro golpe
-const T0 = 5e6; Date.now = () => T0; const v = require('./modulos/dps/modulo').criar({ opcoes: () => ({ quem: 'pt', sala: true, espera: 60, linhas: 8, pausa: 15 }), meuPower: () => null, motor: () => ({ ok: true }) });
+const T0 = 5e6; Date.now = () => T0; const v = require('./modulos/dps/modulo').criar({ opcoes: () => ({ quem: 'pt', sala: true, fila: 60, linhas: 8, pausa: 15 }), meuPower: () => null, motor: () => ({ ok: true }) });
 const M = (nome, power, o = {}) => ({ nome, classe: 'Clérigo', servidor: 1001, gs: 3000, power, pronto: false, lider: false, eu: false, ...o }), jog = dano => [{ id: 1, nome: 'Kinho', classe: 'Arqueiro', dano, ult: Date.now(), eu: true, pt: true, mortes: [] }];
 const x = (sala, dano = 0) => ({ sala, luta: { alvoId: 0, jogadores: dano ? jog(dano) : [] } }), S = { chave: 7, masmorra: 600001, membros: [M('Kinho', 224100, { lider: true, eu: true }), M('Kelsi', 198100, { pronto: true })], candidatos: [{ ...M('Nephisss', 195600), em: T0 }] };
 v.aoMotor(x(S)); let e = v.estado().sala; a.equal(e.prontos, 2); a.equal(e.media, 211100); a.equal(e.candidatos[0].servidor, 'Siel');

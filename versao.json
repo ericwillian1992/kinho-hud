@@ -1,8 +1,8 @@
 {
- "versao": "0.10.0",
+ "versao": "0.10.1",
  "novidades": [
-  "Sala do grupo no painel de DPS: classe, GS, Power e quem está pronto, antes da luta",
-  "Candidatos da expedição e da transcendência aparecem na lista (em teste)"
+  "Leitura mais ampla dos pedidos para entrar no grupo: todos aparecem juntos na lista",
+  "O fim do painel não fica mais cortado"
  ],
  "arquivos": {
   "LEIA-ME.txt": "95ee9dfb4ad16493cadebc8c36ebf21cba1d8ff1314d7f632c552647fc7a56b7",
@@ -21,7 +21,7 @@
   "main.js": "d548dc226147abc37d2586a59f9f2396e9c1f876a8163572e98c7a45d61023e1",
   "modulos/contador/modulo.js": "7403b4f36355108eadcb4ca940e87b41442a7fccde07ffeba9b84fe3fd5302ec",
   "modulos/costas/modulo.js": "6dc76ea021200dce76870dab5b0b49f57a101af4403f0680a189ab337ee8592f",
-  "modulos/dps/modulo.js": "819b83fd83db5d9feeb3daee568a7a64f064b0091d9bd6f8cc7087136bc95af9",
+  "modulos/dps/modulo.js": "07e530b71b7b6b5a13efc37aff56a90113f2b7f96f3ae5eb7a434f7e8d87cc7f",
   "modulos/eventos/modulo.js": "8caa838ce643b0f6c9ddbc3b0d300a1cb2accc12d453ab210ea88ba154354ede",
   "modulos/golpes/modulo.js": "d5927d3e35710411d0bc86febf1b9b6e0850d14c1f4de4399c6528de4fb33615",
   "modulos/inimigos/modulo.js": "6d5638e3fea535e6bc3ad8b452a4e57e6185bc22180923ca90c2e5fd3515a5ab",
@@ -32,11 +32,11 @@
   "motor/dados/i18n/npcs/pt.json": "b089d134d0e851de828b0826edda181a0b062757df7cca5921c481a6f0e8fa27",
   "motor/dados/i18n/skills/en.json": "57d244905cb5556ce09960725ad66e09c42dcdf24d59b463ffbafb2a92a53aa7",
   "motor/dados/i18n/skills/pt.json": "cb528486e9fee4e01f2b95b92ad4fbf5009872988fcd8c18c2b4e6c45edace7e",
-  "motor/kinho-motor.exe": "06ee4850e25a388c9d6cd4204c1726f10f9f305e44afea94619c66cd92de85c1",
-  "package.json": "4b7144a41e50801fe74ab75ab6d6af087679c60c2f8f707c04a58a4f691ada31",
+  "motor/kinho-motor.exe": "dbea5b66fd973dcd4323cc4149c3bb33332b1d846445c0cd40dc28e2e264075e",
+  "package.json": "cf17bcfbec708e24b0e59de50da4b52412d9ec1b206661bd52b858d1ca780249",
   "preload.js": "dc428cc7abc95101b4e617a94e19d468c9bb30bc60c7d682ee6ae5838afb0be1",
   "publicar.py": "b83c493213a2aee169df435b0f53b82bde0437d008b2c0b0aba8556d692158b3",
-  "teste.js": "64680b39f699917923c177eb617dbdb1ce75bb6d667310400f9c2eae2049d796",
+  "teste.js": "5aca052e2277b8c286116b19ef5591389fd3239b573a6809fc13c8c54f34d653",
   "ui/barlow-condensed-latin-500-normal.woff2": "460f141ec8f6c9a1516bfd2bd9fe71656246d7a9d04a0955faf53158d8970c4c",
   "ui/barlow-condensed-latin-600-normal.woff2": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66",
   "ui/barlow-condensed-latin-700-normal.woff2": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8",
@@ -67,9 +67,9 @@
   "ui/painel.js": "d3d1d264f0d0b41f37f4efbe56e8191e61071d5de3649b2bc4d640985b570c4a",
   "ui/preparo.js": "0a89b281dcbf0fe84b7f56c428fadd7a825d243abe0d5776ca69846fdf948eef",
   "ui/skills.js": "37d8439c2e70196851d6d27c3ee02bcbb3aa7eb8cbf52f3305fed99a59e227c1",
-  "ui/telas.js": "84a8f1f70d9da33b04c72b56c064ac3faaa904dc5c2b5fc2c73c2e9e7a7bad64",
+  "ui/telas.js": "2ee783493b3c1dff5cce9df19f5538aef0f47da27b1ee58a45aa9353a1397518",
   "ui/widget.css": "1b2f25ebb6ad41b2c9240b39d15aa1b1082b4ba6463d6cbe3cc86abd1bc0ee74",
   "ui/widget.html": "85da1c2fdf1a42f59939eb3ca9b8d9f6ea0d03a05bd9352036c31b95d39eadb1",
-  "ui/widget.js": "f7b74f7f5764de02d9e6dce846a9546ddd4896912b10befbc66c8ac7a0a68d73"
+  "ui/widget.js": "139f94d49227b2536db3518939e9d707ca6f19200b2771a3d5bb34e1e1792bb6"
  }
 }

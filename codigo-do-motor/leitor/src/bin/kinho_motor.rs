@@ -237,6 +237,10 @@ mod simulacao {
             manda(bytes, 1000);
             manda(com(&[0x21, 0x97, 9, 0, 0, 0], ficha("Nephisss", 2303, 77, 6, 2796, 195_600)), 500);
             manda(com(&[0x30, 0x97], ficha("メSmメ", 1004, 78, 26, 2673, 144_900)), 1000);
+            // Outra familia, com a chave da sala, nivel antes da classe e sem o mundo repetido.
+            manda(com(&[0x44, 0x92], { let mut b = 588_197u32.to_le_bytes().to_vec(); b.extend((1001u64 << 48 | 90).to_le_bytes()); b.push(7); b.extend(b"JalamEx"); for v in [45u32, 10, 2100] { b.extend(v.to_le_bytes()); } b.extend(114_200u64.to_le_bytes()); b.push(1); b }), 500);
+            // Alguem que passou perto: ficha igual, mas nada da sala.
+            manda(com(&[0x45, 0x36], ficha("Estranho", 1004, 99, 26, 2673, 144_900)), 500);
             manda(com(&[0x0B, 0x97, 0x0C, 2], ficha("Nephisss", 2303, 77, 6, 2796, 195_600)), 500);
             manda(com(&[0x16, 0x97], { let mut b = (2303u64 << 48 | 77).to_le_bytes().to_vec(); b.push(1); b }), 1000);
             manda(vec![0x1D, 0x97, 0, 0], 0);
