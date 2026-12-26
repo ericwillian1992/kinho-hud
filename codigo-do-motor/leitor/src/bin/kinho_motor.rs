@@ -89,7 +89,7 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             }
             jogo = platform::window_detector::find_aion2_window_title().is_some();
             // Para o diagnostico do app: so janelas com AION ou PURPLE no nome.
-            escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms(), "grupo": arm.sala.lock().sobras.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>()}}));
+            escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms(), "tipos": arm.sala.lock().tipos.iter().map(|(t, (n, a, b, em))| format!("{:02x}{:02x} x{n} {a}-{b} {}", t[0], t[1], em / 1000 % 100_000)).collect::<Vec<_>>().join(", "), "grupo": arm.sala.lock().sobras.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>()}}));
         }
         volta = volta.wrapping_add(1);
         let conta = std::time::Instant::now();
@@ -239,6 +239,8 @@ mod simulacao {
             manda(com(&[0x30, 0x97], ficha("メSmメ", 1004, 78, 26, 2673, 144_900)), 1000);
             // Outra familia, com a chave da sala, nivel antes da classe e sem o mundo repetido.
             manda(com(&[0x44, 0x92], { let mut b = 588_197u32.to_le_bytes().to_vec(); b.extend((1001u64 << 48 | 90).to_le_bytes()); b.push(7); b.extend(b"JalamEx"); for v in [45u32, 10, 2100] { b.extend(v.to_le_bytes()); } b.extend(114_200u64.to_le_bytes()); b.push(1); b }), 500);
+            // Do grupo, mas com a ficha apertada em bytes: fica so o nome e o que nao deixa duvida.
+            manda(com(&[0x52, 0x97, 1, 0], { let mut b = (1004u64 << 48 | 91).to_le_bytes().to_vec(); b.push(5); b.extend(b"Astra"); b.extend([29, 45, 0xec, 3]); b.extend(156_800u64.to_le_bytes()); b.push(1); b }), 500);
             // Alguem que passou perto: ficha igual, mas nada da sala.
             manda(com(&[0x45, 0x36], ficha("Estranho", 1004, 99, 26, 2673, 144_900)), 500);
             manda(com(&[0x0B, 0x97, 0x0C, 2], ficha("Nephisss", 2303, 77, 6, 2796, 195_600)), 500);

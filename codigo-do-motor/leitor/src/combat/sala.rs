@@ -28,6 +28,11 @@ pub struct Sala {
     pub candidatos: Vec<Candidato>,
     /// Packets of the party family nothing here reads: (when, bytes in hex).
     pub sobras: VecDeque<(i64, String)>,
+    /// Every kind of packet since the room opened: how many, the shortest and
+    /// longest, and when the last came. No contents.
+    pub tipos: std::collections::BTreeMap<[u8; 2], (u32, usize, usize, i64)>,
+    /// The room's title, which is no one's name.
+    pub titulo: String,
 }
 
 impl Sala {
@@ -36,6 +41,8 @@ impl Sala {
         if self.chave != Some(chave) {
             self.membros.clear();
             self.candidatos.clear();
+            self.sobras.clear();
+            self.tipos.clear();
         }
         (self.chave, self.lider, self.masmorra) = (Some(chave), lider, masmorra);
         if inteira {
@@ -63,8 +70,8 @@ impl Sala {
     }
 
     pub fn saiu(&mut self) {
-        let sobras = std::mem::take(&mut self.sobras);
-        *self = Sala { sobras, ..Default::default() };
+        let (sobras, tipos) = (std::mem::take(&mut self.sobras), std::mem::take(&mut self.tipos));
+        *self = Sala { sobras, tipos, ..Default::default() };
     }
 
     /// Someone asked to join. Not one of the room, and nobody without a room.
@@ -79,8 +86,15 @@ impl Sala {
         }
     }
 
-    pub fn guardar(&mut self, em: i64, pacote: &[u8]) {
-        let hex: String = pacote.iter().take(CORTE).map(|b| format!("{b:02x}")).collect();
+    pub fn contar(&mut self, em: i64, tipo: [u8; 2], tamanho: usize) {
+        if self.tipos.len() < 400 || self.tipos.contains_key(&tipo) {
+            let t = self.tipos.entry(tipo).or_insert((0, tamanho, tamanho, em));
+            *t = (t.0 + 1, t.1.min(tamanho), t.2.max(tamanho), em);
+        }
+    }
+
+    pub fn guardar(&mut self, em: i64, pacote: &[u8], corte: usize) {
+        let hex: String = pacote.iter().take(corte.min(CORTE)).map(|b| format!("{b:02x}")).collect();
         if self.sobras.iter().any(|(_, h)| *h == hex) {
             return;
         }

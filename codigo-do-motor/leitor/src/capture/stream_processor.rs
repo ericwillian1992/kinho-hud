@@ -563,6 +563,7 @@ impl StreamProcessor {
             sala.saiu();
         } else if minha || comigo || !sabe {
             sala.lista(r.party_key, r.leader_dbid, r.dungeon_id, &r.members, r.complete);
+            sala.titulo = r.title.clone();
         }
     }
 
@@ -574,14 +575,19 @@ impl StreamProcessor {
     /// it, in a packet of the party family or one that names your room. What
     /// could be one is kept for the app's "Copiar diagnóstico".
     fn parse_join_request(&self, packet: &[u8]) {
-        if !(16..=4096).contains(&packet.len()) {
-            return;
-        }
         let mut sala = self.data_storage.sala.lock();
         let Some(chave) = sala.chave else { return };
         let length = read_varint(packet, 0);
         let Some(corpo) = usize::try_from(length.length).ok().filter(|&n| n > 0).and_then(|at| packet.get(at..)) else { return };
-        if corpo.len() < 12 {
+        if corpo.len() < 2 {
+            return;
+        }
+        let em = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
+        sala.contar(em, [corpo[0], corpo[1]], packet.len());
+        if !(12..=8192).contains(&corpo.len()) {
+            if corpo[1] == 0x97 {
+                sala.guardar(em, packet, 400);
+            }
             return;
         }
         let grupo = corpo[1] == 0x97;
@@ -595,15 +601,22 @@ impl StreamProcessor {
         if !certa && cita {
             fichas = loose_requests(&corpo[2..]);
         }
-        let em = self.override_timestamp.unwrap_or_else(crate::clock::now_ms);
+        if grupo && fichas.is_empty() {
+            fichas = named_players(&corpo[2..]);
+            fichas.retain(|(n, _)| *n != sala.titulo);
+        }
         // Many at once is a list of rooms to join, not requests for yours.
         if cita && fichas.len() <= if grupo { 12 } else { 3 } {
             for (nome, ficha) in &fichas {
                 sala.pediu(nome.clone(), ficha.clone(), em);
             }
         }
-        if grupo || !fichas.is_empty() || (cita && has_name(&corpo[2..])) {
-            sala.guardar(em, packet);
+        // Spawns and fights (`xx 36`, `xx 38`) name everyone around you.
+        let mundo = matches!(corpo[1], 0x36 | 0x38);
+        if grupo {
+            sala.guardar(em, packet, 400);
+        } else if !mundo && (!fichas.is_empty() || (cita && has_name(&corpo[2..])) || !named_players(&corpo[2..]).is_empty()) {
+            sala.guardar(em, packet, 160);
         }
     }
 
@@ -3372,7 +3385,7 @@ fn parse_party_roster_at(data: &[u8], at: usize) -> Option<Roster> {
     if !(1..=120).contains(&name_len) {
         return None;
     }
-    std::str::from_utf8(data.get(o..o + name_len)?).ok()?;
+    let title = std::str::from_utf8(data.get(o..o + name_len)?).ok()?.to_string();
     o += name_len;
 
     let party_size = *data.get(o)? as usize;
@@ -3448,7 +3461,7 @@ fn parse_party_roster_at(data: &[u8], at: usize) -> Option<Roster> {
     if members.is_empty() {
         return None;
     }
-    Some(Roster { party_key, leader_dbid, members, complete, dungeon_id, name_fields })
+    Some(Roster { title, party_key, leader_dbid, members, complete, dungeon_id, name_fields })
 }
 
 /// The member a `0B 97` join notice names, if `packet` is one.
@@ -3510,6 +3523,27 @@ fn name_at(b: &[u8], o: usize) -> Option<(String, usize)> {
     }
     let nome = std::str::from_utf8(b.get(o + 1..o + 1 + len)?).ok()?;
     (nome.chars().all(char::is_alphanumeric) && nome.chars().any(char::is_alphabetic)).then(|| (nome.to_string(), o + 1 + len))
+}
+
+/// The players a packet names, when the rest of their record is not read: a
+/// name right after its dbid, or with a world id soon after it. The class and
+/// numbers stay unknown, except a combat power that is the only one it can be.
+fn named_players(b: &[u8]) -> Vec<(String, crate::combat::data_storage::PartyMember)> {
+    let world = |i: usize| b.get(i..i + 2).map(|x| u16::from_le_bytes(x.try_into().unwrap())).filter(|w| (1000..=2999).contains(w));
+    let (mut out, mut o) = (Vec::new(), 0);
+    while o < b.len() {
+        let Some((nome, fim)) = name_at(b, o) else { o += 1; continue };
+        let dbid = o.checked_sub(8).filter(|&d| world(d + 6).is_some() && b[d..d + 6] != [0; 6]).map(|d| u64::from_le_bytes(b[d..d + 8].try_into().unwrap()));
+        let Some(server_id) = dbid.map(|d| (d >> 48) as u16).or_else(|| (fim..fim + 24).find_map(world)) else { o += 1; continue };
+        let mut powers = (fim..fim + 64).filter_map(|k| {
+            let v = u64::from_le_bytes(b.get(k..k + 8)?.try_into().ok()?);
+            (30_000..=2_000_000).contains(&v).then_some(v as i64)
+        });
+        let combat_power = match (powers.next(), powers.next()) { (Some(p), None) => p, _ => 0 };
+        out.push((nome, crate::combat::data_storage::PartyMember { server_id, dbid: dbid.unwrap_or(0), combat_power, ..Default::default() }));
+        o = fim;
+    }
+    out
 }
 
 fn has_name(b: &[u8]) -> bool {
@@ -4361,6 +4395,7 @@ fn player_spawn_at(data: &[u8], offset_after_opcode: usize) -> Option<(i32, Stri
 
 /// A party roster as `StreamProcessor::scan_party_roster` reads it.
 struct Roster {
+    title: String,
     party_key: u32,
     /// The party leader's `dbid` (0 when the header has none).
     leader_dbid: u64,
