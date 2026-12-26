@@ -62,7 +62,8 @@ function geral() {
     g('fixo', { nome: 'Fixar os painéis', tipo: 'liga', dica: 'Ligado, eles não podem ser arrastados. Atalho: Ctrl+Shift+L.' }),
     g('menuJogo', { nome: 'Botão do Kinho HUD dentro do jogo', tipo: 'liga', dica: 'Clique nele para ligar e desligar os painéis sem sair do jogo.' }),
     g('ocultarGravacao', { nome: 'Esconder os painéis nas gravações', tipo: 'liga', dica: 'Você continua vendo, mas o gravador não.' }),
-    el('p', {}, el('button', { className: 'btn', onclick: () => { hud.enviar('posicoes'); Object.values(I.cfg.mod).forEach(c => { c.tam = 100; }); } }, 'Voltar todos ao lugar e tamanho iniciais')));
+    el('p', {}, el('button', { className: 'btn', onclick: () => { hud.enviar('posicoes'); Object.values(I.cfg.mod).forEach(c => { c.tam = 100; }); } }, 'Voltar todos ao lugar e tamanho iniciais')),
+    el('h3', {}, 'Não está funcionando?'), el('p', { className: 'desc' }, 'Com o jogo aberto, clique abaixo e cole o texto no chat. Ele diz se o app achou o jogo, a tela e a conexão.'), el('p', {}, el('button', { className: 'btn', onclick: async e => { await hud.diagnostico(); e.target.textContent = 'Copiado. Agora é só colar.'; } }, 'Copiar diagnóstico')));
 }
 function vivo() {
   const p = I.pacote; $('erro').hidden = !p.estadoCaptura; $('erro').textContent = p.estadoCaptura; const m = p.mods.find(x => x.id === sel); if (!m) return;

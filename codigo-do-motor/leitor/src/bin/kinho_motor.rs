@@ -85,6 +85,8 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
                 cap.start();
             }
             jogo = platform::window_detector::find_aion2_window_title().is_some();
+            // Para o diagnostico do app: so janelas com AION ou PURPLE no nome.
+            escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms()}}));
         }
         volta = volta.wrapping_add(1);
         let agora = clock::now_ms();

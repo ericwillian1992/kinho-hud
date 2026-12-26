@@ -293,7 +293,8 @@ impl CaptureDispatcher {
                 let title = window_detector::find_aion2_window_title();
                 wd::DISPATCH.enter(wd::DISPATCH_PACKET);
                 // Mirrored capture: the game is on another PC (#84).
-                let running = title.is_some() || crate::capture::pcap_capturer::mirrored();
+                // Kinho HUD: the game's process counts too, with its window not recognised.
+                let running = title.is_some() || window_detector::game_running_for_meter_visibility() == Some(true) || crate::capture::pcap_capturer::mirrored();
                 if window_logged != Some(running) {
                     match &title {
                         Some(t) => info!("AION2 window found: {:?}", t),

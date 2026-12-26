@@ -1,4 +1,4 @@
-const { shell, app, BrowserWindow, ipcMain, screen, globalShortcut, Tray, Menu, nativeImage, desktopCapturer, session, Notification, net } = require('electron');
+const { shell, clipboard, app, BrowserWindow, ipcMain, screen, globalShortcut, Tray, Menu, nativeImage, desktopCapturer, session, Notification, net } = require('electron');
 const fs = require('fs'), path = require('path');
 const leitor = require('./lib/leitor'), criarMotor = require('./lib/motor'), criarIcones = require('./lib/icones'), atualizacao = require('./lib/atualizar');
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -228,6 +228,11 @@ ipcMain.handle('info', () => ({
   atualizacao: atu.estado(), cfg, telas: screen.getAllDisplays().map((d, i) => ({ id: String(d.id), nome: `Tela ${i + 1} (${Math.round(d.size.width * d.scaleFactor)}×${Math.round(d.size.height * d.scaleFactor)})` })), telaAtual: String(tela().id), historico: json(HIST(), []), pacote: pacote(),
 }));
 ipcMain.on('opcao', (_, m, o, v) => { cfg.mod[m].opcoes[o] = v; salvar(); if (MODS.find(x => x.id === m).opcoes.find(x => x.id === o)?.reiniciaMotor) motor.reiniciar(); if (MODS.find(x => x.id === m).janelas) acertar(true); mandar(); });
+// Texto para mandar a quem cuida do app. Sem nomes, senhas nem dados do trafego.
+ipcMain.handle('diagnostico', () => {
+  const d = motor.diag(), t = JSON.stringify({ versao: atu.estado().versao, situacao: motor.situacao().texto, windows: require('os').release(), telas: screen.getAllDisplays().map(x => [x.bounds.width, x.bounds.height, x.scaleFactor]), ...d, lido: d.lido ? Math.round((Date.now() - d.lido) / 1000) + ' s' : 'nunca', visivel: cfg.visivel, paineis: Object.entries(jan).filter(([, j]) => j.isVisible()).map(([i, j]) => [i, ...Object.values(j.getBounds())]) }, null, 1);
+  clipboard.writeText(t); return t;
+});
 ipcMain.on('npcap', () => shell.openExternal('https://npcap.com/#download'));
 ipcMain.on('ligar', (_, id, v) => { cfg.mod[id].ligado = v; const m = MODS.find(x => x.id === id); if (v) m.reabrir?.(cfg.mod[id].opcoes); salvar(); acertar(true); mandar(); });
 ipcMain.on('geral', (_, k, v) => { cfg[k] = v; salvar(); if (k === 'tela' && captura) abrirCaptura(); if (k === 'intervalo') ritmo(); if (k === 'menuJogo') acertar(); aplicar(); });

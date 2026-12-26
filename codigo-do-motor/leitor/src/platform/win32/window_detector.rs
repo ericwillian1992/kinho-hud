@@ -12,11 +12,46 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 fn is_game_title(title: &str) -> bool {
-    title.starts_with("AION2")
+    // Kinho HUD: "AION 2" with the space too (the PURPLE client may write it so).
+    title.trim_start().chars().filter(|c| !c.is_whitespace()).take(5).collect::<String>().eq_ignore_ascii_case("AION2")
 }
 
 fn is_game_exe(path: &str) -> bool {
-    path.rsplit(['\\', '/']).next().is_some_and(|name| name.eq_ignore_ascii_case("AION2.exe"))
+    path.rsplit(['\\', '/']).next().is_some_and(|name| {
+        // Kinho HUD: also the names Unreal gives a build of its own.
+        let name = name.to_ascii_lowercase();
+        name == "aion2.exe" || (name.starts_with("aion2") && name.ends_with("-shipping.exe"))
+    })
+}
+
+/// Kinho HUD: the program of a process whose handle can't be opened (the game
+/// protects its own), from the list of processes, which needs no handle.
+fn exe_name_listed(pid: u32) -> Option<String> {
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
+    };
+    unsafe {
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let mut e = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut found = None;
+        let mut more = Process32FirstW(snapshot, &mut e).is_ok();
+        while more && found.is_none() {
+            if e.th32ProcessID == pid {
+                let end = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+                found = Some(String::from_utf16_lossy(&e.szExeFile[..end]));
+            }
+            more = Process32NextW(snapshot, &mut e).is_ok();
+        }
+        let _ = CloseHandle(snapshot);
+        found
+    }
+}
+
+/// Kinho HUD: Windows' own word for a program that has the whole screen to
+/// itself (exclusive full screen), where no other window can show.
+pub fn exclusive_full_screen() -> bool {
+    use windows::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
+    unsafe { SHQueryUserNotificationState() }.is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
 }
 
 fn window_title(hwnd: HWND) -> String {
@@ -37,7 +72,7 @@ pub(crate) fn exe_path(hwnd: HWND) -> Option<String> {
         if pid == 0 {
             return None;
         }
-        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return exe_name_listed(pid) };
         let mut buf = [0u16; 512];
         let mut len = buf.len() as u32;
         let ok = QueryFullProcessImageNameW(
@@ -48,7 +83,7 @@ pub(crate) fn exe_path(hwnd: HWND) -> Option<String> {
         )
         .is_ok();
         let _ = CloseHandle(handle);
-        ok.then(|| String::from_utf16_lossy(&buf[..len as usize]))
+        if ok { Some(String::from_utf16_lossy(&buf[..len as usize])) } else { exe_name_listed(pid) }
     }
 }
 
@@ -334,7 +369,7 @@ pub fn describe_candidates() -> Vec<String> {
         let title = window_title(h);
         let exe = exe_path(h).unwrap_or_default();
         let exe_name = exe.rsplit(['\\', '/']).next().unwrap_or("").to_string();
-        if title.to_lowercase().contains("aion") || exe_name.to_lowercase().contains("aion") {
+        if title.to_lowercase().contains("aion") || title.contains("아이온") || ["aion", "purple"].iter().any(|n| exe_name.to_lowercase().contains(n)) {
             let visible = unsafe { IsWindowVisible(h) }.as_bool();
             out.push(format!("title={title:?} exe={exe_name:?} visible={visible}"));
             if out.len() >= 8 {

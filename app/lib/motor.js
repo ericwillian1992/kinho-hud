@@ -5,7 +5,7 @@ const KO = { '검성': 'Gladiador', '수호성': 'Templário', '궁성': 'Arquei
 const EN = { gladiator: 'Gladiador', templar: 'Templário', ranger: 'Arqueiro', assassin: 'Assassino', sorcerer: 'Feiticeiro', cleric: 'Clérigo', elementalist: 'Espiritualista', spiritmaster: 'Espiritualista', chanter: 'Chanter', fighter: 'Lutador', brawler: 'Lutador' };
 const classe = c => KO[c] || EN[String(c || '').toLowerCase()] || c || '';
 module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}, aoRec = () => {}, aoSaque = () => {} }) {
-  let p, parado = false, dados = null, visto = 0, erro = '', quedas = 0;
+  let diag = null, p, parado = false, dados = null, visto = 0, erro = '', quedas = 0;
   const cmd = process.env.KH_MOTOR ? JSON.parse(process.env.KH_MOTOR) : [EXE];
   function ligar() {
     if (parado) return;
@@ -16,6 +16,7 @@ module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}
       if (este !== p) return;
       let x; try { x = JSON.parse(l); } catch { return; }
       if ('mouse' in x) { aoMouse(x.mouse); return; }
+      if (x.diag) { diag = x.diag; return; }
       if (x.rec) { visto = Date.now(); aoRec(x.rec); return; }
       if (x.saque) { visto = Date.now(); aoSaque(x.saque); return; }
       if (x.golpes) { visto = Date.now(); aoGolpes(x.golpes); return; }
@@ -28,12 +29,14 @@ module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}
   }
   const matar = () => { const v = p; p = null; try { v?.stdin.end(); v?.kill(); } catch {} };
   return {
+    diag: () => ({ ...(diag || {}), erro, janela: dados?.janela, minimizado: dados?.minimizado, npcap: dados?.npcap, capturando: dados?.capturando, jogo: dados?.jogo, conectado: dados?.conectado, temNome: !!dados?.eu?.nome }),
     ligar, fechar: () => { parado = true; matar(); }, reiniciar: () => { matar(); dados = null; ligar(); },
     situacao() {
       if (erro) return { ok: false, texto: erro };
       if (!dados || Date.now() - visto > 8000) return { ok: false, texto: 'Ligando o motor.' };
       if (!dados.npcap) return { ok: false, npcap: true, texto: 'Falta instalar o Npcap, o programa gratuito que deixa o app ler os dados do jogo.' };
-      if (!dados.jogo && !dados.conectado) return { ok: false, texto: 'Esperando o AION 2 abrir.' };
+      if (!dados.jogo && !dados.conectado) return { ok: false, texto: diag?.processo ? 'O AION 2 está aberto, mas ainda não achei a janela dele.' : 'Esperando o AION 2 abrir.' };
+      if (diag?.telaCheia) return { ok: false, texto: 'O jogo está em tela cheia, e por isso os painéis ficam atrás dele. No jogo, mude o modo de tela para janela sem borda.' };
       if (!dados.conectado) return { ok: false, texto: 'Jogo encontrado. Troque de mapa ou entre em uma luta para conectar.' };
       return { ok: true, texto: 'Conectado ao jogo.' };
     },

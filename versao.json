@@ -1,9 +1,9 @@
 {
- "versao": "0.8.0",
+ "versao": "0.8.1",
  "novidades": [
-  "X em cada painel para desligar dentro do jogo",
-  "Botão do Kinho HUD na tela: liga e desliga cada painel sem abrir o app",
-  "Esconder tudo e Mostrar tudo pelo botão"
+  "O app reconhece o jogo de mais jeitos, para funcionar também quando ele é aberto pela Purple",
+  "Botão Copiar diagnóstico nos Ajustes gerais",
+  "Aviso quando o jogo está em tela cheia e esconde os painéis"
  ],
  "arquivos": {
   "LEIA-ME.txt": "0b8860ed76a4c75fc76b11901f11f838b9527947a2883fbcfc4fe53bac9994b5",
@@ -15,9 +15,9 @@
   "lib/atualizar.js": "06f1d3d06782cfed44106b7932f559a654a07b9ed6bf6c6f3c028057340769aa",
   "lib/icones.js": "485f5a6f6536df96bc9e7d7e1d7d9aed9056536b24ce242deb4783d8c1d50747",
   "lib/leitor.js": "e54327f788b1887cc81ef9e54e53e0bd44537757defa30ff530f668a736ba099",
-  "lib/motor.js": "b97e2370f38cb1b8a0e06d932c7ec6cb2a419a1545c03d4e461b712ffe1d753d",
+  "lib/motor.js": "376a0c12c5bb323e63fa82f5351fa4bdcdcd76a7c4ffd2fd9a05ffa8af0627ac",
   "lib/numeros.js": "03b0010705848ee3358483564b3618034bfba5e1783362a5ddb8bf2e4d48ae81",
-  "main.js": "0d16d72aa462edb9d9fdc6efaa090f7b5021998005c95836c24a418d8d16f294",
+  "main.js": "010c500b25f93929352c2fc821c2cbcc88e606b8fa02fd81a46e829adc173934",
   "modulos/contador/modulo.js": "7403b4f36355108eadcb4ca940e87b41442a7fccde07ffeba9b84fe3fd5302ec",
   "modulos/costas/modulo.js": "6dc76ea021200dce76870dab5b0b49f57a101af4403f0680a189ab337ee8592f",
   "modulos/dps/modulo.js": "0983312cdf5273f96a89ae998d6251a163f45a4df5b5f0c8898442fb5f0f0bf1",
@@ -31,9 +31,9 @@
   "motor/dados/i18n/npcs/pt.json": "b089d134d0e851de828b0826edda181a0b062757df7cca5921c481a6f0e8fa27",
   "motor/dados/i18n/skills/en.json": "57d244905cb5556ce09960725ad66e09c42dcdf24d59b463ffbafb2a92a53aa7",
   "motor/dados/i18n/skills/pt.json": "cb528486e9fee4e01f2b95b92ad4fbf5009872988fcd8c18c2b4e6c45edace7e",
-  "motor/kinho-motor.exe": "81fd2e4504f65b69fb2b2019b8354e18d14b1494884f7c2af4a29c11922b1769",
-  "package.json": "7b27a7d42aa3272ef71d6757147f09a7ee28072f6e7ef03381d507e160e97c29",
-  "preload.js": "e2f04ba2efb7c470a4a3bf5ba1ac23439d83e284a50df1cc3087d579392e76ff",
+  "motor/kinho-motor.exe": "86dc213a494994f4202714cadbcd6aab0e4610229dcd43fee497a697a04e6996",
+  "package.json": "a4f525b43a6995522f1f310d402195789ec17fc14691bdb064c0096a01e5150a",
+  "preload.js": "902cf501609e743f1bc53d6c76edfb400619291926b1cba612a164f0c20a722c",
   "publicar.py": "b83c493213a2aee169df435b0f53b82bde0437d008b2c0b0aba8556d692158b3",
   "teste.js": "e80c3cfb0a7b4ce469d538da2401eed0f6bb813902ae9a1674d05c6ada51634b",
   "ui/barlow-condensed-latin-500-normal.woff2": "460f141ec8f6c9a1516bfd2bd9fe71656246d7a9d04a0955faf53158d8970c4c",
@@ -61,7 +61,7 @@
   "ui/menu.js": "675123a41b383faa29d413ede3a3b443736524db3659ef3a696550e51ff46137",
   "ui/painel.css": "94e0076f753cda2c15e18fd1d00c1ef41d4bfa3cd7f18f60c9462fd57fe8be72",
   "ui/painel.html": "0eca9cfe48a2ff1f8524a6edde5af2cb02690f3cccbc21eb75c51358522f196b",
-  "ui/painel.js": "6a1a7ce564a36800f7355fcadb90a82d35c0d088c742f749cbff88dfc3baf990",
+  "ui/painel.js": "d121c9b14a845a3874a4f6d137a00e9b8ebf6ba4310a88bab0193ec1aae36528",
   "ui/preparo.js": "0a89b281dcbf0fe84b7f56c428fadd7a825d243abe0d5776ca69846fdf948eef",
   "ui/skills.js": "37d8439c2e70196851d6d27c3ee02bcbb3aa7eb8cbf52f3305fed99a59e227c1",
   "ui/telas.js": "1ae52d3a2a466a6cc054fdbe102a4263b0f2214bf58a2ff8e5236a7c51127142",

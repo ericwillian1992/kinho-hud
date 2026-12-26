@@ -657,7 +657,7 @@ fn start_capture_thread(
             if pcap.filter.is_some() && !filter_failed && !shared.unfiltered.load(Ordering::Relaxed) {
                 if now - last_game_check >= GAME_CHECK_MS {
                     last_game_check = now;
-                    game_open = mirrored() || crate::platform::window_detector::find_aion2_window_title().is_some();
+                    game_open = mirrored() || crate::platform::window_detector::game_running_for_meter_visibility() == Some(true);
                 }
                 let locked = shared.port_detector.locked_port_now().is_some();
                 if net.note(game_open, locked, now) && !shared.unfiltered.swap(true, Ordering::Relaxed) {
