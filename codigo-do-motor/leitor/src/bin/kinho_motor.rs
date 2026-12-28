@@ -71,8 +71,7 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
         simulacao::comecar(arm.clone());
     }
 
-    let (mut seq, mut ficha, mut niveis, mut saques) = (0, 0, 0, 0);
-    let mut alvo = Value::Null;
+    let (mut ficha, mut niveis, mut saques) = (0, 0, 0);
     let mut npcap = false;
     let mut volta = 0u32;
     let mut olhou: Option<std::time::Instant> = None;
@@ -94,15 +93,8 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
         volta = volta.wrapping_add(1);
         let conta = std::time::Instant::now();
         let agora = clock::now_ms();
-        if let Some((s, e)) = arm.target_since(seq) {
-            seq = s;
-            alvo = if e["player"] == true {
-                // So o que o app mostra: quem e o alvo e a forca dele.
-                json!({"nome": e["name"], "classe": e["class"], "nivel": e["level"], "gs": e["gearScore"], "power": e["combatPower"], "legiao": e["legion"], "lado": e["side"]})
-            } else {
-                Value::Null
-            };
-        }
+        // So o que o app mostra: quem e o inimigo e a forca dele.
+        let alvo = arm.enemy_now(agora).map(|e| json!({"nome": e["name"], "classe": e["class"], "nivel": e["level"], "gs": e["gearScore"], "power": e["combatPower"], "legiao": e["legion"], "lado": "enemy"}));
         let d = calc.get_dps();
         let ult = arm.last_hits();
         // Quem morreu nos ultimos 15 minutos: (id, nome, quando, quando levantou).
@@ -254,7 +246,11 @@ mod simulacao {
         arm.note_own_combat_power(219_500);
         arm.set_party_roster(g.iter().enumerate().map(|(i, x)| (x.1.to_string(), PartyMember { slot: i as u8 + 1, level: 45, gear_score: x.4, combat_power: x.3, server_id: 1001, dbid: 1000 + i as u64, job: Some(x.2), ready: false })).collect(), true);
         for x in &g { arm.append_nickname_authoritative(x.0, x.1); }
-        arm.note_player_profile(900, Profile { name: Some("Kale".into()), class: Some(JobClass::Gladiator), level: Some(45), gear_score: Some(3293), combat_power: Some(241_500), ..Default::default() });
+        // `--arena`: o inimigo e do seu proprio lado, a ficha chega depois de
+        // selecionado, e o jogo perde o alvo no meio da luta.
+        let arena = std::env::args().any(|a| a == "--arena");
+        let ficha_kale = Profile { name: Some("Kale".into()), class: Some(JobClass::Gladiator), level: Some(45), gear_score: Some(3293), combat_power: Some(241_500), server_id: Some(1001), ..Default::default() };
+        if !arena { arm.note_player_profile(900, Profile { name: Some("Kale".into()), class: Some(JobClass::Gladiator), level: Some(45), gear_score: Some(3293), combat_power: Some(241_500), ..Default::default() }); }
         std::thread::spawn(move || {
             let (mut pa, mut k) = (3966u64, 1_250_000u64);
             for n in 0u64.. {
@@ -272,10 +268,11 @@ mod simulacao {
                 let mut e = vec![if n % 10 < 6 { SpecialDamage::Back } else { SpecialDamage::Frontal }];
                 if n % 3 == 0 { e.push(SpecialDamage::Critical); }
                 p.set_specials(e);
-                arm.append_damage(p);
+                if !arena || (8..30).contains(&n) { arm.append_damage(p); }
+                if arena { match n { 4 => arm.note_player_profile(900, ficha_kale.clone()), 2 => arm.note_target(900), 12 => arm.note_left_view(900), 18 => arm.note_target(5000), 40 => arm.note_map_load(500_001), _ => {} } }
                 if n % 12 == 0 { pa += 105; k += 8_400; arm.set_abyss_points(pa, 60_000, t); arm.set_kinah_today(k, t, false); }
                 // `--sala`: a sala da expedicao antes da luta (os golpes so depois).
-                if n == 6 { arm.note_target(900); }
+                if n == 6 && !arena { arm.note_target(900); }
                 // Mellina cai e levanta; Sintheus cai e fica no chao.
                 match n { 0 => for i in 101..105 { arm.note_hp(i, 20_000) }, 8 => arm.note_hp(102, 0), 13 => arm.note_hp(102, 9_000), 15 => arm.note_hp(104, 0), _ => {} }
                 // As suas skills e buffs, com os bytes que o jogo manda.

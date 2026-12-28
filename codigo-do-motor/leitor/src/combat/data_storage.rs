@@ -759,6 +759,9 @@ pub struct DataStorage {
     kda: Mutex<Kda>,
     /// What you have selected (`capture::target`), for plugins.
     target: Mutex<TargetState>,
+    /// Kinho HUD: players outside your party you traded blows with: your last
+    /// hit on them and theirs on you (unix ms, 0 for none).
+    foes: Mutex<HashMap<i32, (i64, i64)>>,
 }
 
 /// Your target as plugins hear it: the entity and, for a player, their record.
@@ -1247,6 +1250,7 @@ impl DataStorage {
             on_any_damage: RwLock::new(None),
             own_hits: Mutex::new(Vec::new()),
             sala: Mutex::new(Default::default()),
+            foes: Mutex::new(HashMap::new()),
             own_hits_wanted: AtomicBool::new(false),
             abnormals: Mutex::new(AbnormalLog { timeline: abnormal::Timeline::default(), pruned_ms: NEVER_MS }),
             recent_casts: Mutex::new(VecDeque::with_capacity(RECENT_CASTS)),
@@ -3289,12 +3293,18 @@ impl DataStorage {
                 && attacker != me
                 && inner.known_player_ids.contains(&attacker)
             {
+                if !in_party(&inner, attacker) {
+                    self.foes.lock().entry(attacker).or_default().1 = pdp.timestamp();
+                }
                 self.death_recaps.lock().note_hit(attacker, pdp.timestamp(), pdp.total_damage() as i64, skill_code);
             }
             // Your own hit on an enemy, for an assist: a heal or buff on
             // someone in your party is no part of one.
             let target = summon_resolver::resolve(target_id, &inner.summon_storage);
             if attacker == me && target_id != me && !in_party(&inner, target) {
+                if inner.known_player_ids.contains(&target) {
+                    self.foes.lock().entry(target).or_default().0 = pdp.timestamp();
+                }
                 self.kda.lock().note_my_hit(target, pdp.timestamp());
             }
         }
@@ -3789,7 +3799,51 @@ impl DataStorage {
         if self.target.lock().entity == Some(entity) {
             return;
         }
-        let event = {
+        let event = self.target_event(entity);
+        {
+            let mut target = self.target.lock();
+            target.entity = Some(entity);
+            target.seq += 1;
+            target.event = event;
+        }
+        crate::capture::frame_tap::wake();
+    }
+
+    /// Kinho HUD: the enemy player to show now. Whom you selected, read again
+    /// each time (their record can come after the pick), unless an ally you are
+    /// not fighting: in the arena the other one can be of your own side. With
+    /// nobody selected, or something else, whoever you are trading blows with:
+    /// mid-fight the target was lost with the enemy still selected (a record of
+    /// them leaving view, or of another target; the player's arena recordings,
+    /// 2026-12-28).
+    pub fn enemy_now(&self, now: i64) -> Option<serde_json::Value> {
+        const LUTANDO_MS: i64 = 20_000;
+        let foes: Vec<(i32, i64, i64)> = {
+            let mut foes = self.foes.lock();
+            foes.retain(|_, (meu, dele)| now - (*meu).max(*dele) < 60_000);
+            foes.iter().map(|(&id, &(meu, dele))| (id, meu, dele)).collect()
+        };
+        let selected = self.target.lock().entity;
+        if let Some(e) = selected.map(|id| self.target_event(id)).filter(|e| e["player"] == true) {
+            let me = e["entityId"].as_i64() == self.local_player_id();
+            if !me && (e["side"] != "ally" || foes.iter().any(|f| Some(f.0) == selected)) {
+                return Some(e);
+            }
+        }
+        // Yours first: the one you hit last, then the one who last hit you.
+        let mut order: Vec<(bool, i64, i32)> = foes.iter().filter_map(|&(id, meu, dele)| {
+            if now - meu < LUTANDO_MS { Some((true, meu, id)) } else if now - dele < LUTANDO_MS { Some((false, dele, id)) } else { None }
+        }).collect();
+        order.sort_unstable_by(|a, b| b.cmp(a));
+        order.into_iter().find_map(|(meu, _, id)| {
+            let e = self.target_event(id);
+            // Someone of your side acting on you, not hit back, may be healing.
+            (e["player"] == true && (meu || e["side"] != "ally")).then_some(e)
+        })
+    }
+
+    fn target_event(&self, entity: i32) -> serde_json::Value {
+        {
             let inner = self.inner.read();
             let recaps = self.death_recaps.lock();
             let profile = recaps.profile_of(entity).cloned();
@@ -3833,14 +3887,7 @@ impl DataStorage {
                 "abyssGrade": profile.abyss_grade,
                 "side": side,
             })
-        };
-        {
-            let mut target = self.target.lock();
-            target.entity = Some(entity);
-            target.seq += 1;
-            target.event = event;
         }
-        crate::capture::frame_tap::wake();
     }
 
     /// `id` left your view (`47 36`, out of range) or the world: if it was
@@ -4603,6 +4650,15 @@ impl DataStorage {
     /// A zone load named the map it loads (`21 36`). The map, once known, is
     /// what says where the player is; see `dungeon_of_map`.
     pub fn note_map_load(&self, map_id: i32) {
+        // Whoever was your enemy is not here any more.
+        self.foes.lock().clear();
+        {
+            let mut target = self.target.lock();
+            if target.entity.take().is_some() {
+                target.seq += 1;
+                target.event = serde_json::json!({ "at": now_ms(), "entityId": null, "player": false });
+            }
+        }
         let mut inner = self.inner.write();
         // A load hands out new entity ids: counts of the old ones would name
         // an entity that is gone.

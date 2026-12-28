@@ -162,6 +162,8 @@ function abrirWidget(m) {
   j.once('ready-to-show', () => { if (mostrando(m.id)) j.showInactive(); });
   j.on('closed', () => { if (jan[m.id] === j) delete jan[m.id]; });
 }
+// O jogo e outros programas podem passar na frente dos paineis: de tempos em tempos eles voltam para cima, sem tirar o foco do jogo.
+function porCima() { if (calib || pega || !jogo || minimizado) return; for (const [i, j] of Object.entries(jan)) if (!j.isDestroyed() && mostrando(i)) { if (!j.isVisible()) j.showInactive(); j.setAlwaysOnTop(true, 'screen-saver'); j.moveTop(); } }
 function fecharWidget(id) { if (jan[id]) { const j = jan[id]; delete jan[id]; j.destroy(); } }
 // Abre o que falta e fecha o que sobrou. Painel novo aparece marcado por uns segundos, para voce achar.
 function acertar(marcar) {
@@ -297,7 +299,7 @@ app.whenReady().then(() => {
   });
   setTimeout(() => atu.deuCerto(), 12000); setTimeout(() => atu.procurar(), 3000); setInterval(() => atu.procurar(), 36e5);
   motor = criarMotor({ modo: () => cfg.mod.dps?.opcoes.modo || 'allTargets', aoRec: l => { for (const v of Object.values(vivos)) v.aoRec?.(l); }, aoSaque: s => { for (const v of Object.values(vivos)) v.aoSaque?.(s); }, aoMouse: v => { mouseSolto = v; }, aoLer: d => { verJanela(d); meuPowerDoJogo(d.eu.power); for (const v of Object.values(vivos)) v.aoMotor?.(d); }, aoGolpes: l => { for (const [id, v] of Object.entries(vivos)) if (cfg.mod[id].ligado || obs.vendo(id)) v.aoGolpes?.(l); } }); motor.ligar();
-  if (regioesAtivas().length) abrirCaptura(); acertar(); abrirPainel(); ritmo(); setInterval(mandar, 1000); setInterval(olharMouse, 50);
+  if (regioesAtivas().length) abrirCaptura(); acertar(); abrirPainel(); ritmo(); setInterval(mandar, 1000); setInterval(porCima, 2000); setInterval(olharMouse, 50);
   tray = new Tray(icone().resize({ width: 16, height: 16 })); tray.setToolTip('Kinho HUD');
   tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir painel', click: abrirPainel }, { label: 'Mostrar / esconder no jogo', click: () => trocar('visivel') }, { label: 'Fixar / soltar todos os painéis', click: () => trocar('fixo') }, { label: 'Voltar painéis para o lugar inicial', click: () => ipcMain.emit('posicoes') }, { type: 'separator' }, { label: 'Fechar o Kinho HUD', click: () => app.quit() }]));
   tray.on('click', abrirPainel);

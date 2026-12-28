@@ -5,13 +5,13 @@ const KO = { '검성': 'Gladiador', '수호성': 'Templário', '궁성': 'Arquei
 const EN = { gladiator: 'Gladiador', templar: 'Templário', ranger: 'Arqueiro', assassin: 'Assassino', sorcerer: 'Feiticeiro', cleric: 'Clérigo', elementalist: 'Espiritualista', spiritmaster: 'Espiritualista', chanter: 'Chanter', fighter: 'Lutador', brawler: 'Lutador' };
 const classe = c => KO[c] || EN[String(c || '').toLowerCase()] || c || '';
 module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}, aoRec = () => {}, aoSaque = () => {} }) {
-  let diag = null, p, parado = false, dados = null, visto = 0, erro = '', quedas = 0;
+  let diag = null, p, parado = false, dados = null, visto = 0, erro = '', quedas = 0; const falhas = [];
   const cmd = process.env.KH_MOTOR ? JSON.parse(process.env.KH_MOTOR) : [EXE];
   function ligar() {
     if (parado) return;
     if (!process.env.KH_MOTOR && (process.platform !== 'win32' || !fs.existsSync(EXE))) { erro = 'O arquivo do motor não foi encontrado. Extraia o zip inteiro de novo; se o antivírus bloqueou, libere a pasta do Kinho HUD.'; return; }
-    p = spawn(cmd[0], [...cmd.slice(1), '--dados', process.env.KH_MOTOR ? 'dados' : path.join(path.dirname(EXE), 'dados'), '--modo', modo()], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], cwd: path.dirname(EXE) });
-    const este = p; p.stdin.on('error', () => {});
+    p = spawn(cmd[0], [...cmd.slice(1), '--dados', process.env.KH_MOTOR ? 'dados' : path.join(path.dirname(EXE), 'dados'), '--modo', modo()], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], cwd: path.dirname(EXE) });
+    const este = p; let fala = ''; p.stdin.on('error', () => {}); p.stderr?.on('data', b => { fala = (fala + b).slice(-600); });
     rl.createInterface({ input: p.stdout }).on('line', l => {
       if (este !== p) return;
       let x; try { x = JSON.parse(l); } catch { return; }
@@ -24,12 +24,12 @@ module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}
       dados.luta.jogadores.forEach(j => { j.classe = classe(j.classe); }); for (const x of [...(dados.sala?.membros || []), ...(dados.sala?.candidatos || [])]) x.classe = classe(x.classe); if (dados.alvo) dados.alvo.classe = classe(dados.alvo.classe) || 'Inimigo';
       visto = Date.now(); erro = ''; if (dados.conectado) quedas = 0; aoLer(dados);
     });
-    let fim = false; const caiu = m => { if (fim || este !== p) return; fim = true; dados = null; aoMouse(true); erro = 'O motor parou. ' + m; quedas++; if (!parado) setTimeout(ligar, Math.min(30000, 2000 * quedas)); };
+    let fim = false; const caiu = m => { if (fim || este !== p) return; fim = true; falhas.push([new Date().toISOString().slice(11, 19), m, fala.trim()]); if (falhas.length > 5) falhas.shift(); dados = null; aoMouse(true); erro = 'O motor parou. ' + m; quedas++; if (!parado) setTimeout(ligar, Math.min(30000, 2000 * quedas)); };
     p.on('error', e => caiu(e.code === 'EACCES' || e.code === 'EPERM' ? 'O Windows ou o antivírus bloqueou o kinho-motor.exe.' : e.message)); p.on('exit', () => caiu('Tentando de novo.'));
   }
   const matar = () => { const v = p; p = null; try { v?.stdin.end(); v?.kill(); } catch {} };
   return {
-    diag: () => ({ ...(diag || {}), erro, janela: dados?.janela, minimizado: dados?.minimizado, npcap: dados?.npcap, capturando: dados?.capturando, jogo: dados?.jogo, conectado: dados?.conectado, temNome: !!dados?.eu?.nome }),
+    diag: () => ({ ...(diag || {}), erro, falhas, janela: dados?.janela, minimizado: dados?.minimizado, npcap: dados?.npcap, capturando: dados?.capturando, jogo: dados?.jogo, conectado: dados?.conectado, temNome: !!dados?.eu?.nome }),
     ligar, fechar: () => { parado = true; matar(); }, reiniciar: () => { matar(); dados = null; ligar(); },
     situacao() {
       if (erro) return { ok: false, texto: erro };

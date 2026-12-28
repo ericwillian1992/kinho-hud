@@ -1,8 +1,10 @@
 {
- "versao": "0.11.0",
+ "versao": "0.11.1",
  "novidades": [
-  "Cadeado em cada painel: fixado, ele ignora o mouse e o clique passa para o jogo",
-  "Fixe e solte um por um no botão K ou na aba de cada painel"
+  "O Power do inimigo não some mais no meio da luta",
+  "Na arena, mostra também adversário da sua facção",
+  "O inimigo da luta anterior sai da tela quando o mapa muda",
+  "Os painéis voltam sozinhos para a frente do jogo"
  ],
  "arquivos": {
   "LEIA-ME.txt": "e647ed729eea32abfad1f7c3c93ae01acb6967704326aa7f05926eadbdc22519",
@@ -15,10 +17,10 @@
   "lib/atualizar.js": "06f1d3d06782cfed44106b7932f559a654a07b9ed6bf6c6f3c028057340769aa",
   "lib/icones.js": "485f5a6f6536df96bc9e7d7e1d7d9aed9056536b24ce242deb4783d8c1d50747",
   "lib/leitor.js": "e54327f788b1887cc81ef9e54e53e0bd44537757defa30ff530f668a736ba099",
-  "lib/motor.js": "7b537bd551201b12b88579e400a2af68a77af5ff4f94529e19087ce410631662",
+  "lib/motor.js": "1b8ec47363552464eff96c785f8305dae4afdfbfb25336f3ab00d5dd490c57c9",
   "lib/numeros.js": "03b0010705848ee3358483564b3618034bfba5e1783362a5ddb8bf2e4d48ae81",
   "lib/obs.js": "adec4eaa2ff40e587db3c17026b3dc8e8a434d5c2facd82978f0f94d210eb0d4",
-  "main.js": "accee98a654d27592179593d6ad5d3ed17a1101eb62da3102891a9127331f74c",
+  "main.js": "0831b6595ec6221e9e69cc00c584d05e55ce40f4e9ff5022ee8369f503552531",
   "modulos/contador/modulo.js": "7403b4f36355108eadcb4ca940e87b41442a7fccde07ffeba9b84fe3fd5302ec",
   "modulos/costas/modulo.js": "6dc76ea021200dce76870dab5b0b49f57a101af4403f0680a189ab337ee8592f",
   "modulos/dps/modulo.js": "f25bf6760a3e02c114f3f2ab1d15d05a25b069bb9169e6afc4e90b9eff87971c",
@@ -32,8 +34,8 @@
   "motor/dados/i18n/npcs/pt.json": "b089d134d0e851de828b0826edda181a0b062757df7cca5921c481a6f0e8fa27",
   "motor/dados/i18n/skills/en.json": "57d244905cb5556ce09960725ad66e09c42dcdf24d59b463ffbafb2a92a53aa7",
   "motor/dados/i18n/skills/pt.json": "cb528486e9fee4e01f2b95b92ad4fbf5009872988fcd8c18c2b4e6c45edace7e",
-  "motor/kinho-motor.exe": "edc256c6adf9136d3b02d7141c5eed8d0bb914462699ba001f423bcb67f9a970",
-  "package.json": "504df5ab630f8a0872a45ba015bf97a6be98c6400259730fc51c5e7c37146cd1",
+  "motor/kinho-motor.exe": "d5e3a8da74730c0f516d90ffb052d3a860ecba8d2ae90d3e770af6a3e0fb25a9",
+  "package.json": "b198a1a95e2e772802f181b525b9cd7e411e02d66c56f0572477d9d2e7836b13",
   "preload.js": "dd70788dc5941d6f173d31cf5b2427d9328961642d492ea8b3f5f3a4dee0de59",
   "publicar.py": "b83c493213a2aee169df435b0f53b82bde0437d008b2c0b0aba8556d692158b3",
   "teste.js": "1639c338d68959438a5fce232cb9110aa110b9fd6d98bb71b99d20149b03950f",
