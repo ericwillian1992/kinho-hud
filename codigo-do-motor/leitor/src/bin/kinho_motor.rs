@@ -270,6 +270,10 @@ mod simulacao {
                 p.set_specials(e);
                 if !arena || (8..30).contains(&n) { arm.append_damage(p); }
                 if arena { match n { 4 => arm.note_player_profile(900, ficha_kale.clone()), 2 => arm.note_target(900), 12 => arm.note_left_view(900), 18 => arm.note_target(5000), 40 => arm.note_map_load(500_001), _ => {} } }
+                // O inimigo bate de volta, muitas vezes: a leitura nao pode travar com isso.
+                if arena && (8..30).contains(&n) {
+                    for k in 0..20_000 { let mut p = ParsedDamagePacket::new(); p.set_actor_id(900); p.set_target_id(101); p.set_damage(300 + k % 50); p.set_skill_code(12_010_000); p.set_timestamp(t); arm.append_damage(p); }
+                }
                 if n % 12 == 0 { pa += 105; k += 8_400; arm.set_abyss_points(pa, 60_000, t); arm.set_kinah_today(k, t, false); }
                 // `--sala`: a sala da expedicao antes da luta (os golpes so depois).
                 if n == 6 && !arena { arm.note_target(900); }

@@ -3824,9 +3824,12 @@ impl DataStorage {
             foes.iter().map(|(&id, &(meu, dele))| (id, meu, dele)).collect()
         };
         let selected = self.target.lock().entity;
+        // In an arena or dungeon map the other one can be of your own side.
+        let open_world = self.inner.read().current_map_id.is_none_or(is_open_world_map);
         if let Some(e) = selected.map(|id| self.target_event(id)).filter(|e| e["player"] == true) {
             let me = e["entityId"].as_i64() == self.local_player_id();
-            if !me && (e["side"] != "ally" || foes.iter().any(|f| Some(f.0) == selected)) {
+            let party = selected.is_some_and(|id| in_party(&self.inner.read(), id));
+            if !me && !party && (!open_world || e["side"] != "ally" || foes.iter().any(|f| Some(f.0) == selected)) {
                 return Some(e);
             }
         }
@@ -3843,10 +3846,13 @@ impl DataStorage {
     }
 
     fn target_event(&self, entity: i32) -> serde_json::Value {
+        let own = self.own_server();
         {
             let inner = self.inner.read();
-            let recaps = self.death_recaps.lock();
-            let profile = recaps.profile_of(entity).cloned();
+            // Let go of at once: a hit on you holds `inner` for writing and asks
+            // for this one, and `inner` was asked for again below with it held,
+            // which stopped the whole reading for good (2026-12-28).
+            let profile = self.death_recaps.lock().profile_of(entity).cloned();
             let player = profile.is_some();
             let profile = profile.unwrap_or_default();
             let name = profile.name.clone().or_else(|| inner.nickname_storage.get(&entity).cloned());
@@ -3867,7 +3873,6 @@ impl DataStorage {
                 Some("ally")
             } else {
                 drop(inner);
-                let own = self.own_server();
                 let pairing = crate::capture::matchup::latest().map(|m| m.servers);
                 server.filter(|_| own != 0).map(|s| {
                     if crate::combat::kda::killer_on_your_side(own, s, None, pairing.as_deref()) { "ally" } else { "enemy" }

@@ -27,6 +27,11 @@ module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}
     let fim = false; const caiu = m => { if (fim || este !== p) return; fim = true; falhas.push([new Date().toISOString().slice(11, 19), m, fala.trim()]); if (falhas.length > 5) falhas.shift(); dados = null; aoMouse(true); erro = 'O motor parou. ' + m; quedas++; if (!parado) setTimeout(ligar, Math.min(30000, 2000 * quedas)); };
     p.on('error', e => caiu(e.code === 'EACCES' || e.code === 'EPERM' ? 'O Windows ou o antivírus bloqueou o kinho-motor.exe.' : e.message)); p.on('exit', () => caiu('Tentando de novo.'));
   }
+  // Se a leitura parar sem o programa fechar, ele e reiniciado. Conta voltas, e nao horas, para o PC suspenso nao contar.
+  let quieto = 0, marca = 0; setInterval(() => {
+    if (parado || !p || !dados) { quieto = 0; return; } if (visto !== marca) { marca = visto; quieto = 0; return; }
+    if (++quieto < 5) return; quieto = 0; falhas.push([new Date().toISOString().slice(11, 19), 'A leitura travou e foi reiniciada.', '']); if (falhas.length > 5) falhas.shift(); matar(); dados = null; ligar();
+  }, 1000).unref?.();
   const matar = () => { const v = p; p = null; try { v?.stdin.end(); v?.kill(); } catch {} };
   return {
     diag: () => ({ ...(diag || {}), erro, falhas, janela: dados?.janela, minimizado: dados?.minimizado, npcap: dados?.npcap, capturando: dados?.capturando, jogo: dados?.jogo, conectado: dados?.conectado, temNome: !!dados?.eu?.nome }),
