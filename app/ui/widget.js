@@ -67,3 +67,4 @@ if (id === 'golpes') {
   });
 }
 $('x').onclick = () => hud.enviar('fechar');
+$('f').onclick = () => hud.enviar('fixar');

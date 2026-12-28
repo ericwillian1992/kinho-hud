@@ -30,8 +30,10 @@ const conf = id => cfg.mod[id] ||= { ligado: true, rel: null, tam: 100, regioes:
 const extras = m => m.janelas && cfg.mod[m.id].ligado ? m.janelas(cfg.mod[m.id].opcoes).map(x => (conf(x.id), { ...x, pai: m.id })) : [];
 // O botao do Kinho HUD dentro do jogo: fechado e so o simbolo, aberto lista os paineis para ligar e desligar.
 let menuAberto = false, menuFora = 0, menuLado = {}; const BOTAO = 44;
-const MENU = { id: 'menu', pai: 'menu', nome: 'Menu', livre: true, menu: true, tamanho: () => menuAberto ? [200, BOTAO + MODS.length * 30 + 82] : [BOTAO, BOTAO], inicio: g => [g.x + g.width - BOTAO - 12, g.y + g.height * .33] };
+const MENU = { id: 'menu', pai: 'menu', nome: 'Menu', livre: true, menu: true, tamanho: () => menuAberto ? [230, BOTAO + MODS.length * 30 + 82] : [BOTAO, BOTAO], inicio: g => [g.x + g.width - BOTAO - 12, g.y + g.height * .33] };
 const paineis = () => [...MODS.flatMap(m => [m, ...extras(m)]), ...(cfg.menuJogo ? (conf('menu'), [MENU]) : [])];
+// Um painel fixado ignora o mouse: nao acende, nao arrasta e deixa o clique passar para o jogo.
+const janelasDe = m => [...(aberto(m) ? [m] : []), ...extras(m)], preso = m => { const L = janelasDe(m); return L.length ? L.every(x => !!cfg.mod[x.id].preso) : !!cfg.mod[m.id].preso; };
 const aberto = m => !!m.pai || (cfg.mod[m.id].ligado && !m.vazio?.(cfg.mod[m.id].opcoes));
 const medida = m => typeof m.tamanho === 'function' ? m.tamanho(cfg.mod[m.id].opcoes) : m.tamanho;
 let painel, captura, calib, tray, motor, atu, obs; const jan = {}, vivos = {}, ultimo = {};
@@ -106,10 +108,10 @@ function livreParaPegar(p) { // jogando com a camera presa, o ponteiro some e fi
 function olharMouse() {
   if (pega) return; const p = screen.getCursorScreenPoint(), solto = !calib && livreParaPegar(p); let achou = false;
   for (const m of paineis().reverse()) {
-    const j = jan[m.id]; if (!j || j.isDestroyed()) continue; const pode = solto && (!cfg.fixo || m.menu); let zona = '', perto = pode && destaque[m.id] > Date.now();
+    const j = jan[m.id]; if (!j || j.isDestroyed()) continue; const pode = solto && (m.menu || !cfg.fixo && !cfg.mod[m.id].preso); let zona = '', perto = pode && destaque[m.id] > Date.now();
     if (pode && !achou && j.isVisible()) {
       const b = j.getBounds(), x = p.x - b.x, y = p.y - b.y, e = esc(m), canto = Math.max(18, 24 * e);
-      if (x >= 0 && y >= 0 && x < b.width && y < b.height) { achou = perto = true; zona = m.menu ? 'barra' : x > b.width - Math.max(18, 24 * e) && y < Math.max(18, 24 * e) ? 'fechar' : x > b.width - canto && y > b.height - canto ? 'canto' : m.inteiro || y < Math.max(20, 32 * e) ? 'barra' : ''; }
+      if (x >= 0 && y >= 0 && x < b.width && y < b.height) { achou = perto = true; zona = m.menu ? 'barra' : x > b.width - Math.max(18, 24 * e) && y < Math.max(18, 24 * e) ? 'fechar' : !m.menu && x > b.width - 48 * e && y < 24 * e ? 'fixar' : x > b.width - canto && y > b.height - canto ? 'canto' : m.inteiro || y < Math.max(20, 32 * e) ? 'barra' : ''; }
     }
     dizer(m, { perto, zona, zoom: esc(m) });
     if (m.menu && menuAberto) { if (perto) menuFora = Date.now(); else if (Date.now() - menuFora > 4000) abrirMenu(false); }
@@ -124,8 +126,14 @@ ipcMain.on('fechar', ev => {
   if (d.fechar) d.fechar(cfg.mod[d.id].opcoes, m.id); else cfg.mod[d.id].ligado = false;
   salvar(); acertar(); mandar();
 });
+// Pelo cadeado do painel (so aquele) ou pelo botao K e pelo app (o modulo inteiro, com cada skill solta).
+ipcMain.on('fixar', (ev, id, v) => {
+  const eu = paineis().find(x => jan[x.id]?.webContents === ev.sender && !x.menu), m = MODS.find(x => x.id === id);
+  if (eu) { cfg.mod[eu.id].preso = true; delete destaque[eu.id]; } else if (m) for (const x of [m, ...extras(m)]) cfg.mod[x.id].preso = !!v;
+  salvar(); mandar();
+});
 ipcMain.on('pega', (ev, tipo) => {
-  const m = paineis().find(x => jan[x.id]?.webContents === ev.sender); if (!m || cfg.fixo || pega) return;
+  const m = paineis().find(x => jan[x.id]?.webContents === ev.sender); if (!m || cfg.fixo || cfg.mod[m.id].preso || pega) return;
   for (const o of paineis()) if (jan[o.id] && !cfg.mod[o.id].rel) guardarLugar(o, jan[o.id].getBounds()); // os outros ficam onde estao
   pega = { m, tipo, p: screen.getCursorScreenPoint(), b: jan[m.id].getBounds(), tam: cfg.mod[m.id].tam, t: setInterval(seguir, 16) };
 });
@@ -222,7 +230,7 @@ ipcMain.on('regiao', (_, r) => { const [m, g] = calibrar.alvo; if (r) { cfg.mod[
 // ---------- estado e comandos
 function pacote() {
   const mods = MODS.map(m => { let e = {}; try { e = cfg.mod[m.id].ligado ? vivos[m.id].estado() : {}; } catch (x) { e = { erro: x.message }; } return { id: m.id, estado: e }; });
-  return { meuPower: cfg.mod.inimigos?.opcoes.meupower, fixo: cfg.fixo, menuAberto, menuLado, ligado: Object.fromEntries(MODS.map(m => [m.id, cfg.mod[m.id].ligado])), naTela: MODS.map(m => ({ id: m.id, nome: m.nome, on: cfg.mod[m.id].ligado && (aberto(m) || extras(m).length > 0) })), zoom: Object.fromEntries(paineis().map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
+  return { meuPower: cfg.mod.inimigos?.opcoes.meupower, fixo: cfg.fixo, menuAberto, menuLado, ligado: Object.fromEntries(MODS.map(m => [m.id, cfg.mod[m.id].ligado])), naTela: MODS.map(m => ({ id: m.id, nome: m.nome, preso: preso(m), on: cfg.mod[m.id].ligado && (aberto(m) || extras(m).length > 0) })), zoom: Object.fromEntries(paineis().map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
 }
 // Os paineis do OBS nao dependem do que esta ligado no jogo: cada fonte pede o seu.
 const paraObs = () => MODS.flatMap(m => {
@@ -291,7 +299,7 @@ app.whenReady().then(() => {
   motor = criarMotor({ modo: () => cfg.mod.dps?.opcoes.modo || 'allTargets', aoRec: l => { for (const v of Object.values(vivos)) v.aoRec?.(l); }, aoSaque: s => { for (const v of Object.values(vivos)) v.aoSaque?.(s); }, aoMouse: v => { mouseSolto = v; }, aoLer: d => { verJanela(d); meuPowerDoJogo(d.eu.power); for (const v of Object.values(vivos)) v.aoMotor?.(d); }, aoGolpes: l => { for (const [id, v] of Object.entries(vivos)) if (cfg.mod[id].ligado || obs.vendo(id)) v.aoGolpes?.(l); } }); motor.ligar();
   if (regioesAtivas().length) abrirCaptura(); acertar(); abrirPainel(); ritmo(); setInterval(mandar, 1000); setInterval(olharMouse, 50);
   tray = new Tray(icone().resize({ width: 16, height: 16 })); tray.setToolTip('Kinho HUD');
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir painel', click: abrirPainel }, { label: 'Mostrar / esconder no jogo', click: () => trocar('visivel') }, { label: 'Fixar / soltar painéis', click: () => trocar('fixo') }, { label: 'Voltar painéis para o lugar inicial', click: () => ipcMain.emit('posicoes') }, { type: 'separator' }, { label: 'Fechar o Kinho HUD', click: () => app.quit() }]));
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir painel', click: abrirPainel }, { label: 'Mostrar / esconder no jogo', click: () => trocar('visivel') }, { label: 'Fixar / soltar todos os painéis', click: () => trocar('fixo') }, { label: 'Voltar painéis para o lugar inicial', click: () => ipcMain.emit('posicoes') }, { type: 'separator' }, { label: 'Fechar o Kinho HUD', click: () => app.quit() }]));
   tray.on('click', abrirPainel);
   globalShortcut.register('Control+Shift+H', () => trocar('visivel'));
   globalShortcut.register('Control+Shift+L', () => trocar('fixo'));

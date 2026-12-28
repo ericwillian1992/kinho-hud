@@ -13,7 +13,7 @@ COMO ABRIR
 
 ATALHOS
 Ctrl+Shift+H   mostrar ou esconder tudo
-Ctrl+Shift+L   fixar ou soltar os paineis
+Ctrl+Shift+L   fixar ou soltar todos os paineis
 Ctrl+Shift+F9  comecar ou parar a contagem do Abismo
 
 LIGAR E DESLIGAR DENTRO DO JOGO
@@ -22,6 +22,7 @@ Segure e arraste o botao para mudar de lugar. Para tirar o botao: Ajustes gerais
 
 MOVER E MUDAR O TAMANHO
 Passe o mouse no painel: arraste pelo nome e puxe o canto amarelo de baixo para aumentar ou diminuir. Cada um e separado.
+O cadeado ao lado do X fixa so aquele painel: ele passa a ignorar o mouse e o clique vai para o jogo. Para soltar, abra o botao K e clique no cadeado do painel, ou use a aba dele no app.
 O resto do painel deixa o clique passar para o jogo.
 
 ABISMO
