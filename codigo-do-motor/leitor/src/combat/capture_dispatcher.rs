@@ -284,6 +284,11 @@ impl CaptureDispatcher {
                 continue;
             }
 
+            // Kinho HUD: two games open, only the chosen one's connection.
+            if !crate::capture::dono::aceita([cap.dst_port, cap.src_port], contains_any(&cap.data, &COMBAT_SIGNATURES), cap.device_name.as_deref().is_some_and(|d| d.to_lowercase().contains("loopback")), now_ms()) {
+                continue;
+            }
+
             // Check AION window
             let now = now_ms();
             let interval = if is_aion_running { WINDOW_CHECK_RUNNING_MS } else { WINDOW_CHECK_STOPPED_MS };

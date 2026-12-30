@@ -13,6 +13,7 @@ COMO ABRIR
 
 ATALHOS
 Ctrl+Shift+H   mostrar ou esconder tudo
+Ctrl+Shift+A   com dois AIONs abertos, os paineis passam para o que esta na sua frente
 Ctrl+Shift+L   fixar ou soltar todos os paineis
 Ctrl+Shift+F9  comecar ou parar a contagem do Abismo
 

@@ -30,13 +30,13 @@ const conf = id => cfg.mod[id] ||= { ligado: true, rel: null, tam: 100, regioes:
 const extras = m => m.janelas && cfg.mod[m.id].ligado ? m.janelas(cfg.mod[m.id].opcoes).map(x => (conf(x.id), { ...x, pai: m.id })) : [];
 // O botao do Kinho HUD dentro do jogo: fechado e so o simbolo, aberto lista os paineis para ligar e desligar.
 let menuAberto = false, menuFora = 0, menuLado = {}; const BOTAO = 44;
-const MENU = { id: 'menu', pai: 'menu', nome: 'Menu', livre: true, menu: true, tamanho: () => menuAberto ? [230, BOTAO + MODS.length * 30 + 82] : [BOTAO, BOTAO], inicio: g => [g.x + g.width - BOTAO - 12, g.y + g.height * .33] };
+const MENU = { id: 'menu', pai: 'menu', nome: 'Menu', livre: true, menu: true, tamanho: () => menuAberto ? [230, BOTAO + MODS.length * 30 + 82 + (aions().length > 1 ? aions().length * 30 + 9 : 0)] : [BOTAO, BOTAO], inicio: g => [g.x + g.width - BOTAO - 12, g.y + g.height * .33] };
 const paineis = () => [...MODS.flatMap(m => [m, ...extras(m)]), ...(cfg.menuJogo ? (conf('menu'), [MENU]) : [])];
 // Um painel fixado ignora o mouse: nao acende, nao arrasta e deixa o clique passar para o jogo.
 const janelasDe = m => [...(aberto(m) ? [m] : []), ...extras(m)], preso = m => { const L = janelasDe(m); return L.length ? L.every(x => !!cfg.mod[x.id].preso) : !!cfg.mod[m.id].preso; };
 const aberto = m => !!m.pai || (cfg.mod[m.id].ligado && !m.vazio?.(cfg.mod[m.id].opcoes));
 const medida = m => typeof m.tamanho === 'function' ? m.tamanho(cfg.mod[m.id].opcoes) : m.tamanho;
-let painel, captura, calib, tray, motor, atu, obs; const jan = {}, vivos = {}, ultimo = {};
+let painel, captura, calib, tray, motor, atu, obs, vivos = {}; const jan = {}, ultimo = {};
 const pre = { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false };
 const tela = () => screen.getAllDisplays().find(d => String(d.id) === String(cfg.tela)) || screen.getPrimaryDisplay();
 const icone = () => nativeImage.createFromPath(path.join(__dirname, 'ui', 'icone.png'));
@@ -82,7 +82,43 @@ function arrumar() {
   const L = lugares();
   for (const m of paineis()) { const j = jan[m.id]; if (!j || j.isDestroyed() || pega?.m.id === m.id) continue; const [x, y] = L[m.id].map(Math.round), b = j.getBounds(), w = largura(m), h = altura(m); if (b.x !== x || b.y !== y || b.width !== w || b.height !== h) j.setBounds({ x, y, width: w, height: h }); }
 }
+// ---------- mais de um AION aberto: cada um tem o seu motor e os seus numeros, e os paineis mostram o escolhido
+const leituras = []; let ativo = null, criarVivos; // leituras: { pid, nome, m, vivos }
+const telaDe = ([x, y, w, h]) => { if (!w) return null; const r = { x, y, width: w, height: h }, b = process.platform === 'win32' ? screen.screenToDipRect(null, r) : r, L = screen.getAllDisplays(), d = screen.getDisplayMatching(b), i = L.findIndex(t => t.id === d.id); return { id: String(d.id), n: i + 1, varias: L.length > 1 }; };
+const aions = () => {
+  const G = ativo?.jogos || [], T = G.map(g => telaDe(g.area)), porTela = T.every(t => t?.varias) && new Set(T.map(t => t.id)).size === G.length; // um em cada monitor: o nome e a tela
+  return G.map((g, i) => ({ pid: g.pid, titulo: porTela ? `Tela ${T[i].n}` : `AION ${i + 1}`, nome: leituras.find(x => x.pid === g.pid)?.nome || '', onde: !T[i] ? 'minimizado' : `${T[i].varias && !porTela ? `Tela ${T[i].n}, ` : ''}${g.area[2]}×${g.area[3]}`, frente: g.frente, usando: g.pid === ativo.pid }));
+};
+function abrirLeitura(pid) {
+  const l = { pid, nome: '', jogos: [], vivos: null }; l.vivos = criarVivos(l); leituras.push(l);
+  l.m = criarMotor({ pid, modo: () => cfg.mod.dps?.opcoes.modo || 'allTargets',
+    aoRec: x => { for (const v of Object.values(l.vivos)) v.aoRec?.(x); }, aoSaque: x => { for (const v of Object.values(l.vivos)) v.aoSaque?.(x); }, aoMouse: v => { if (l === ativo) mouseSolto = v; },
+    aoLer: d => { l.jogos = d.jogos || []; if (d.eu.nome && l.nome !== d.eu.nome) { l.nome = d.eu.nome; lembrar(l); } if (l === ativo) { verJanela(d); meuPowerDoJogo(d.eu.power); } for (const v of Object.values(l.vivos)) v.aoMotor?.(d); acertarLeituras(l, d); },
+    aoGolpes: x => { for (const [id, v] of Object.entries(l.vivos)) if (cfg.mod[id].ligado || (l === ativo && obs.vendo(id))) v.aoGolpes?.(x); } });
+  l.m.ligar(); return l;
+}
+function fecharLeitura(l) { const i = leituras.indexOf(l); if (i >= 0) leituras.splice(i, 1); l.m.fechar(); }
+function usar(l) {
+  if (!l || l === ativo) return; ativo = l; motor = l.m; vivos = l.vivos; jogo = null; minimizado = false; mouseSolto = true; for (const v of Object.values(vivos)) v.aoUsar?.();
+  for (const [i, j] of Object.entries(jan)) if (mostrando(i)) j.showInactive(); mandar();
+}
+// Abre um motor para cada AION novo e fecha o de quem saiu. O escolhido so muda se ele for fechado.
+function acertarLeituras(l, d) {
+  if (!d.jogos) return; const pids = d.jogos.map(g => g.pid);
+  if (d.pid && l.pid !== d.pid) { const outro = leituras.find(x => x !== l && x.pid === d.pid); if (outro) { if (l === ativo) usar(outro); fecharLeitura(l); return; } l.pid = d.pid; l.nome = d.eu.nome || ''; }
+  if (l !== ativo) return;
+  if (pids.length > 1) { for (const p of pids) if (!leituras.some(x => x.pid === p)) abrirLeitura(p);
+    // Dois abertos e nada escolhido ainda: vale o monitor da ultima vez, ate o nome do personagem aparecer.
+    if (!leituras.some(x => x.escolhido || (x.nome && x.nome === cfg.aionNome)) && cfg.aionTela) { const N = d.jogos.filter(g => telaDe(g.area)?.id === cfg.aionTela); if (N.length === 1 && N[0].pid !== l.pid) { usar(leituras.find(x => x.pid === N[0].pid)); return; } }
+  }
+  for (const x of [...leituras]) if (x !== l && !pids.includes(x.pid)) fecharLeitura(x);
+}
+// O personagem escolhido volta a ser o acompanhado quando os dois AIONs forem abertos de novo.
+function lembrar(l) { if (l.escolhido) { if (l === ativo && cfg.aionNome !== l.nome) { cfg.aionNome = l.nome; salvar(); } } else if (cfg.aionNome === l.nome && ativo && l !== ativo && !ativo.escolhido) usar(l); }
+function usarAion(pid) { const l = leituras.find(x => x.pid === pid); if (!l || l === ativo) return; leituras.forEach(x => { x.escolhido = x === l; }); usar(l); if (l.nome) lembrar(l); const t = telaDe(ativo.jogos.find(g => g.pid === pid)?.area || [0, 0, 0, 0]); if (t?.varias) { cfg.aionTela = t.id; salvar(); } for (const m of paineis()) if (!m.menu) destaque[m.id] = Date.now() + 1500; }
+ipcMain.on('usar-aion', (_, pid) => usarAion(pid));
 function verJanela(d) {
+  d = { ...d, minimizado: d.minimizado || d.coberto }; // o outro AION por cima do escolhido: os paineis esperam
   if (minimizado !== !!d.minimizado) { minimizado = !!d.minimizado; for (const [i, j] of Object.entries(jan)) mostrando(i) ? j.showInactive() : j.hide(); }
   if (!d.janela) { if (!d.jogo && jogo) { jogo = null; arrumar(); } return; }
   const [x, y, width, height] = d.janela, r = { x, y, width, height }, n = process.platform === 'win32' ? screen.screenToDipRect(null, r) : r;
@@ -232,7 +268,7 @@ ipcMain.on('regiao', (_, r) => { const [m, g] = calibrar.alvo; if (r) { cfg.mod[
 // ---------- estado e comandos
 function pacote() {
   const mods = MODS.map(m => { let e = {}; try { e = cfg.mod[m.id].ligado ? vivos[m.id].estado() : {}; } catch (x) { e = { erro: x.message }; } return { id: m.id, estado: e }; });
-  return { meuPower: cfg.mod.inimigos?.opcoes.meupower, fixo: cfg.fixo, menuAberto, menuLado, ligado: Object.fromEntries(MODS.map(m => [m.id, cfg.mod[m.id].ligado])), naTela: MODS.map(m => ({ id: m.id, nome: m.nome, preso: preso(m), on: cfg.mod[m.id].ligado && (aberto(m) || extras(m).length > 0) })), zoom: Object.fromEntries(paineis().map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
+  return { aions: aions(), meuPower: cfg.mod.inimigos?.opcoes.meupower, fixo: cfg.fixo, menuAberto, menuLado, ligado: Object.fromEntries(MODS.map(m => [m.id, cfg.mod[m.id].ligado])), naTela: MODS.map(m => ({ id: m.id, nome: m.nome, preso: preso(m), on: cfg.mod[m.id].ligado && (aberto(m) || extras(m).length > 0) })), zoom: Object.fromEntries(paineis().map(m => [m.id, esc(m)])), visivel: cfg.visivel, motor: motor?.situacao(), opacidade: cfg.opacidade, estadoCaptura, mods, lido: ultimo };
 }
 // Os paineis do OBS nao dependem do que esta ligado no jogo: cada fonte pede o seu.
 const paraObs = () => MODS.flatMap(m => {
@@ -252,7 +288,7 @@ ipcMain.handle('info', () => ({
   mods: MODS.map(m => ({ id: m.id, pasta: m.pasta, nome: m.nome, descricao: m.descricao, usaMotor: !!m.usaMotor, regioes: m.regioes, opcoes: m.opcoes || [], acoes: m.acoes || [] })),
   atualizacao: atu.estado(), cfg, telas: screen.getAllDisplays().map((d, i) => ({ id: String(d.id), nome: `Tela ${i + 1} (${Math.round(d.size.width * d.scaleFactor)}×${Math.round(d.size.height * d.scaleFactor)})` })), telaAtual: String(tela().id), historico: json(HIST(), []), pacote: pacote(),
 }));
-ipcMain.on('opcao', (_, m, o, v) => { cfg.mod[m].opcoes[o] = v; salvar(); if (MODS.find(x => x.id === m).opcoes.find(x => x.id === o)?.reiniciaMotor) motor.reiniciar(); if (MODS.find(x => x.id === m).janelas) acertar(true); mandar(); });
+ipcMain.on('opcao', (_, m, o, v) => { cfg.mod[m].opcoes[o] = v; salvar(); if (MODS.find(x => x.id === m).opcoes.find(x => x.id === o)?.reiniciaMotor) leituras.forEach(l => l.m.reiniciar()); if (MODS.find(x => x.id === m).janelas) acertar(true); mandar(); });
 // Texto para mandar a quem cuida do app. Sem nomes, senhas nem dados do trafego.
 ipcMain.handle('diagnostico', () => {
   const d = motor.diag(), t = JSON.stringify({ versao: atu.estado().versao, situacao: motor.situacao().texto, windows: require('os').release(), telas: screen.getAllDisplays().map(x => [x.bounds.width, x.bounds.height, x.scaleFactor]), ...d, lido: d.lido ? Math.round((Date.now() - d.lido) / 1000) + ' s' : 'nunca', visivel: cfg.visivel, paineis: Object.entries(jan).filter(([, j]) => j.isVisible()).map(([i, j]) => [i, ...Object.values(j.getBounds())]) }, null, 1);
@@ -278,16 +314,18 @@ app.on('window-all-closed', () => {});
 ipcMain.handle('catalogo', (_, id) => MODS.find(m => m.id === id)?.catalogo?.());
 ipcMain.on('procurar', () => atu.procurar(true));
 ipcMain.on('atualizar', () => atu.atualizar());
-app.on('before-quit', () => { atu?.deuCerto(); gravar(); leitor.fechar(); motor?.fechar(); });
+app.on('before-quit', () => { atu?.deuCerto(); gravar(); leitor.fechar(); leituras.forEach(l => l.m.fechar()); });
 app.whenReady().then(() => {
   app.setAppUserModelId('kinho.hud'); carregar();
   session.defaultSession.setDisplayMediaRequestHandler(async (_, cb) => {
     try { const s = await desktopCapturer.getSources({ types: ['screen'] }); cb({ video: s.find(x => x.display_id === String(tela().id)) || s[0] }); } catch { cb({}); }
   });
   const imagem = criarIcones({ pasta: path.join(app.getPath('userData'), 'imagens'), buscar: (u, o) => net.fetch(u, o), aoChegar: () => mandar() });
-  for (const m of MODS) vivos[m.id] = m.criar({
-    imagem,
-    motor: () => motor?.situacao(), opcoes: () => cfg.mod[m.id].opcoes, meuPower: () => +cfg.mod.inimigos?.opcoes.meupower || null, salvar, refazer: () => { acertar(true); mandar(); }, mudou: () => { mudou.t ||= setTimeout(() => { mudou.t = 0; obs.mandar(m.id); const p = pacote(); for (const [id, j] of Object.entries(jan)) if (id.split(':')[0] === m.id && !j.isDestroyed()) j.webContents.send('estado', p); }, 40); }, temRegiao: r => !!cfg.mod[m.id].regioes[r], avisar, enviar: x => { obs.evento(m.id, x); const j = jan[m.id]; if (j && !j.isDestroyed()) j.webContents.send('evento', x); },
+  // Os modulos que leem o jogo tem um estado por AION; os outros (a agenda de eventos) sao um so.
+  const comuns = {}; criarVivos = l => Object.fromEntries(MODS.map(m => [m.id, m.usaMotor ? novoVivo(m, l) : comuns[m.id] ||= novoVivo(m, null)]));
+  const novoVivo = (m, l) => m.criar({
+    imagem, ativo: () => !l || l === ativo,
+    motor: () => (l?.m || motor)?.situacao(), opcoes: () => cfg.mod[m.id].opcoes, meuPower: () => +cfg.mod.inimigos?.opcoes.meupower || null, salvar, refazer: () => { acertar(true); mandar(); }, mudou: () => { if (l && l !== ativo) return; mudou.t ||= setTimeout(() => { mudou.t = 0; obs.mandar(m.id); const p = pacote(); for (const [id, j] of Object.entries(jan)) if (id.split(':')[0] === m.id && !j.isDestroyed()) j.webContents.send('estado', p); }, 40); }, temRegiao: r => !!cfg.mod[m.id].regioes[r], avisar, enviar: x => { if (l && l !== ativo) return; obs.evento(m.id, x); const j = jan[m.id]; if (j && !j.isDestroyed()) j.webContents.send('evento', x); },
     historico: x => { const h = json(HIST(), []); h.unshift({ modulo: m.id, ...x }); fs.writeFileSync(HIST(), JSON.stringify(h.slice(0, 500), null, 1)); painel?.webContents.send('historico', h.slice(0, 500)); },
   });
   obs = criarObs({ versao: json(path.join(__dirname, 'versao.json'), {}).versao || '0', paineis: paraObs, estado: estadoObs, catalogo: () => MODS.find(m => m.id === 'skills').catalogo().icones, imagens: path.join(app.getPath('userData'), 'imagens'), aoMudar: () => { if (painel && !painel.isDestroyed()) painel.webContents.send('obs', obs.situacao()); } });
@@ -295,16 +333,17 @@ app.whenReady().then(() => {
   atu = atualizacao.criar({
     pasta: path.join(app.getPath('userData'), 'atualizacao'), buscar: (u, o) => net.fetch(u, o),
     aoMudar: s => { if (painel && !painel.isDestroyed()) painel.webContents.send('atualizacao', s); tray?.setToolTip(s.fase === 'disponivel' ? 'Kinho HUD: versão ' + s.nova + ' disponível' : 'Kinho HUD'); },
-    antesDeTrocar: () => { gravar(); motor.fechar(); obs.desligar(); }, reabrir: () => { app.relaunch(); app.exit(0); },
+    antesDeTrocar: () => { gravar(); leituras.forEach(l => l.m.fechar()); obs.desligar(); }, reabrir: () => { app.relaunch(); app.exit(0); },
   });
   setTimeout(() => atu.deuCerto(), 12000); setTimeout(() => atu.procurar(), 3000); setInterval(() => atu.procurar(), 36e5);
-  motor = criarMotor({ modo: () => cfg.mod.dps?.opcoes.modo || 'allTargets', aoRec: l => { for (const v of Object.values(vivos)) v.aoRec?.(l); }, aoSaque: s => { for (const v of Object.values(vivos)) v.aoSaque?.(s); }, aoMouse: v => { mouseSolto = v; }, aoLer: d => { verJanela(d); meuPowerDoJogo(d.eu.power); for (const v of Object.values(vivos)) v.aoMotor?.(d); }, aoGolpes: l => { for (const [id, v] of Object.entries(vivos)) if (cfg.mod[id].ligado || obs.vendo(id)) v.aoGolpes?.(l); } }); motor.ligar();
+  ativo = abrirLeitura(null); motor = ativo.m; vivos = ativo.vivos;
   if (regioesAtivas().length) abrirCaptura(); acertar(); abrirPainel(); ritmo(); setInterval(mandar, 1000); setInterval(porCima, 2000); setInterval(olharMouse, 50);
   tray = new Tray(icone().resize({ width: 16, height: 16 })); tray.setToolTip('Kinho HUD');
   tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir painel', click: abrirPainel }, { label: 'Mostrar / esconder no jogo', click: () => trocar('visivel') }, { label: 'Fixar / soltar todos os painéis', click: () => trocar('fixo') }, { label: 'Voltar painéis para o lugar inicial', click: () => ipcMain.emit('posicoes') }, { type: 'separator' }, { label: 'Fechar o Kinho HUD', click: () => app.quit() }]));
   tray.on('click', abrirPainel);
   globalShortcut.register('Control+Shift+H', () => trocar('visivel'));
   globalShortcut.register('Control+Shift+L', () => trocar('fixo'));
+  globalShortcut.register('Control+Shift+A', () => { const f = aions().find(g => g.frente); if (f) usarAion(f.pid); });
   globalShortcut.register('Control+Shift+F9', () => { vivos.contador?.acao('alternar'); mandar(); });
-  if (process.env.KH_TESTE) require(process.env.KH_TESTE)({ cfg, jan, painel: () => painel, calib: () => calib, calibrar, pacote, obs, app, aplicar, atu });
+  if (process.env.KH_TESTE) require(process.env.KH_TESTE)({ cfg, jan, painel: () => painel, calib: () => calib, calibrar, pacote, obs, app, leituras, usarAion, aplicar, atu });
 });

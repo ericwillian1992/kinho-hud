@@ -109,36 +109,108 @@ fn titled_game_window(hwnd: HWND, title: &str) -> bool {
     is_game_title(title) && exe_path(hwnd).is_none_or(|p| is_game_exe(&p))
 }
 
+/// Kinho HUD: the game whose window is followed (its process id, 0: none yet).
+/// Stays the same while that game is open, whichever is in front.
+static ESCOLHIDO: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn choose_game(pid: u32) {
+    ESCOLHIDO.store(pid, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn pid_of(hwnd: HWND) -> u32 {
+    let mut pid: u32 = 0;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    pid
+}
+
+/// One window per game open, the one in front first: by title, else (none so
+/// titled) by the program that owns it.
+fn game_windows() -> Vec<(HWND, u32)> {
+    let windows = top_level_windows();
+    fn one_each(windows: impl Iterator<Item = HWND>) -> Vec<(HWND, u32)> {
+        let mut out: Vec<(HWND, u32)> = Vec::new();
+        for h in windows {
+            let pid = pid_of(h);
+            if pid != 0 && !out.iter().any(|g| g.1 == pid) {
+                out.push((h, pid));
+            }
+        }
+        out
+    }
+    let visible = |h: HWND| unsafe { IsWindowVisible(h) }.as_bool();
+    let mut out = one_each(windows.iter().copied().filter(|&h| visible(h) && titled_game_window(h, &window_title(h))));
+    if out.is_empty() {
+        out = one_each(windows.iter().copied().filter(|&h| visible(h) && !window_title(h).is_empty() && exe_path(h).is_some_and(|p| is_game_exe(&p))));
+    }
+    if out.is_empty() {
+        // The game starting up, its window titled and not shown yet.
+        if let Some(h) = windows.iter().copied().find(|&h| titled_game_window(h, &window_title(h))) {
+            out.push((h, pid_of(h)));
+        }
+    }
+    out
+}
+
+fn chosen_window() -> Option<HWND> {
+    chosen_of(&game_windows())
+}
+
+fn chosen_of(games: &[(HWND, u32)]) -> Option<HWND> {
+    let pid = ESCOLHIDO.load(std::sync::atomic::Ordering::Relaxed);
+    if let Some(g) = games.iter().find(|g| g.1 == pid) {
+        return Some(g.0);
+    }
+    let g = games.first()?;
+    choose_game(g.1);
+    Some(g.0)
+}
+
+/// A game open, for the app to list.
+pub struct OpenGame {
+    pub pid: u32,
+    /// Physical pixels: x, y, width, height; all 0 while minimised.
+    pub rect: [i32; 4],
+    pub front: bool,
+}
+
+/// Every game open, by process id, the one followed, and whether another of
+/// them is in front covering a good part of it.
+pub fn open_games() -> (Vec<OpenGame>, u32, bool) {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, IsIconic};
+    let games = game_windows();
+    let chosen = chosen_of(&games).map_or(0, pid_of);
+    let front = pid_of(unsafe { GetForegroundWindow() });
+    let mut out: Vec<OpenGame> = games.iter().map(|&(h, pid)| {
+        let mut r = RECT::default();
+        if !unsafe { IsIconic(h) }.as_bool() {
+            let _ = unsafe { GetWindowRect(h, &mut r) };
+        }
+        OpenGame { pid, rect: [r.left, r.top, r.right - r.left, r.bottom - r.top], front: pid == front }
+    }).collect();
+    out.sort_by_key(|g| g.pid);
+    let covered = front != chosen && {
+        let of = |pid: u32| out.iter().find(|g| g.pid == pid).map(|g| g.rect);
+        match (of(chosen), of(front)) {
+            (Some(a), Some(b)) => {
+                let side = |i: usize| i64::from(((a[i] + a[i + 2]).min(b[i] + b[i + 2]) - a[i].max(b[i])).max(0));
+                side(0) * side(1) * 10 > i64::from(a[2]) * i64::from(a[3]) * 3
+            }
+            _ => false,
+        }
+    };
+    (out, chosen, covered)
+}
+
 /// Find the AION 2 game window and return its title, or None if not found.
 pub fn find_aion2_window_title() -> Option<String> {
-    let windows = top_level_windows();
-    if let Some(title) = windows.iter().map(|&h| (h, window_title(h))).find(|(h, t)| titled_game_window(*h, t)).map(|(_, t)| t) {
-        return Some(title);
-    }
-    // Titled some other way: look at who owns each visible, titled window.
-    windows.into_iter().find_map(|h| {
-        if !unsafe { IsWindowVisible(h) }.as_bool() {
-            return None;
-        }
-        let title = window_title(h);
-        if title.is_empty() {
-            return None;
-        }
-        exe_path(h).filter(|p| is_game_exe(p)).map(|_| title)
-    })
+    chosen_window().map(window_title)
 }
 
 /// The process id of the AION 2 game window, found as `find_aion2_window_title`
 /// finds it.
 pub(super) fn game_pid() -> Option<u32> {
-    let windows = top_level_windows();
-    let hwnd = windows.iter().copied().find(|&h| titled_game_window(h, &window_title(h))).or_else(|| {
-        windows.iter().copied().find(|&h| {
-            unsafe { IsWindowVisible(h) }.as_bool()
-                && !window_title(h).is_empty()
-                && exe_path(h).is_some_and(|p| is_game_exe(&p))
-        })
-    })?;
+    let hwnd = chosen_window()?;
     let mut pid: u32 = 0;
     unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
     (pid != 0).then_some(pid)
@@ -148,14 +220,7 @@ pub(super) fn game_pid() -> Option<u32> {
 /// height), for something to place over the game rather than over the meter.
 pub fn game_screen() -> Option<(i32, i32, u32, u32)> {
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
-    let windows = top_level_windows();
-    let hwnd = windows.iter().copied().find(|&h| titled_game_window(h, &window_title(h))).or_else(|| {
-        windows.iter().copied().find(|&h| {
-            unsafe { IsWindowVisible(h) }.as_bool()
-                && !window_title(h).is_empty()
-                && exe_path(h).is_some_and(|p| is_game_exe(&p))
-        })
-    })?;
+    let hwnd = chosen_window()?;
     let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
     let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
     if !unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
@@ -171,14 +236,7 @@ pub fn game_client_rect() -> Option<([i32; 4], bool)> {
     use windows::Win32::Foundation::{POINT, RECT};
     use windows::Win32::Graphics::Gdi::ClientToScreen;
     use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, IsIconic};
-    let windows = top_level_windows();
-    let hwnd = windows.iter().copied().find(|&h| unsafe { IsWindowVisible(h) }.as_bool() && titled_game_window(h, &window_title(h))).or_else(|| {
-        windows.iter().copied().find(|&h| {
-            unsafe { IsWindowVisible(h) }.as_bool()
-                && !window_title(h).is_empty()
-                && exe_path(h).is_some_and(|p| is_game_exe(&p))
-        })
-    })?;
+    let hwnd = chosen_window()?;
     if unsafe { IsIconic(hwnd) }.as_bool() {
         return Some(([0; 4], true));
     }

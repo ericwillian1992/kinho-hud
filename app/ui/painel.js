@@ -73,7 +73,7 @@ function listaObs(s) {
 hud.ouvir('obs', listaObs);
 function geral() {
   const g = (k, o) => campo(o, k === 'tela' ? I.telaAtual : I.cfg[k], v => { I.cfg[k] = v; if (k === 'tela') I.telaAtual = v; hud.enviar('geral', k, v); });
-  C.append(el('h2', {}, 'Ajustes gerais'), el('p', { className: 'desc' }, 'Use o jogo em modo janela sem borda. Os painéis acompanham a janela dele. Em tela cheia exclusiva eles podem ficar atrás do jogo.'),
+  C.append(el('h2', {}, 'Ajustes gerais'), el('div', { id: 'aionsL' }), el('p', { className: 'desc' }, 'Use o jogo em modo janela sem borda. Os painéis acompanham a janela dele. Em tela cheia exclusiva eles podem ficar atrás do jogo.'),
     g('tela', { nome: 'Tela para a leitura reserva', tipo: 'escolha', valores: I.telas.map(t => [t.id, t.nome]), dica: 'Se trocar de tela ou resolução, marque as áreas de novo.' }),
     g('opacidade', { nome: 'Fundo dos painéis', tipo: 'faixa', min: 20, max: 100 }), g('escala', { nome: 'Tamanho de todos os painéis', tipo: 'faixa', min: 80, max: 160, passo: 10 }),
     g('intervalo', { nome: 'Ler a tela a cada (segundos)', tipo: 'numero', dica: 'Aumente para 2 ou 3 se o jogo perder quadros.' }),
@@ -83,7 +83,14 @@ function geral() {
     el('p', {}, el('button', { className: 'btn', onclick: () => { hud.enviar('posicoes'); Object.values(I.cfg.mod).forEach(c => { c.tam = 100; }); } }, 'Voltar todos ao lugar e tamanho iniciais')),
     el('h3', {}, 'Não está funcionando?'), el('p', { className: 'desc' }, 'Com o jogo aberto, clique abaixo e cole o texto no chat. Ele diz se o app achou o jogo, a tela e a conexão.'), el('p', {}, el('button', { className: 'btn', onclick: async e => { await hud.diagnostico(); e.target.textContent = 'Copiado. Agora é só colar.'; } }, 'Copiar diagnóstico')));
 }
+// Com um AION so, nada a escolher.
+function listaAions() {
+  const L = $('aionsL'); if (!L) return; const A = I.pacote.aions || [], v = JSON.stringify(A); if (L.dataset.v === v) return; L.dataset.v = v;
+  L.replaceChildren(...(A.length < 2 ? [] : [el('h3', {}, 'Qual AION os painéis acompanham'), el('p', { className: 'desc' }, 'Cada personagem é lido separado, então você pode trocar quando quiser sem perder nada. Dentro do jogo, use o botão K ou Ctrl+Shift+A, que escolhe o AION que está na sua frente.'),
+    ...A.map(a => el('div', { className: 'item' }, el('div', {}, a.titulo + (a.nome ? ': ' + a.nome : ''), el('small', {}, `${a.onde}${a.nome ? '' : '. O nome aparece quando você trocar de mapa'}`)), a.usando ? el('span', { className: 'noObs' }, 'Em uso') : el('button', { className: 'btn', onclick: () => hud.enviar('usar-aion', a.pid) }, 'Usar este')))]));
+}
 function vivo() {
+  listaAions();
   const p = I.pacote, fx = C.querySelector('.fx input'); if (fx) fx.checked = !!p.naTela.find(x => x.id === sel)?.preso; // fixado pelo cadeado, no jogo
   $('erro').hidden = !p.estadoCaptura; $('erro').textContent = p.estadoCaptura; const m = p.mods.find(x => x.id === sel); if (!m) return;
   if ($('motor') && p.motor) { $('motorT').textContent = p.motor.texto; $('motor').classList.toggle('ok', p.motor.ok); $('motorB').hidden = !p.motor.npcap; }

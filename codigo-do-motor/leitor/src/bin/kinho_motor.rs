@@ -35,6 +35,9 @@ fn main() {
         while matches!(std::io::stdin().read(&mut b), Ok(n) if n > 0) {}
         std::process::exit(0);
     });
+    if let Some(pid) = valor("--pid").and_then(|p| p.parse().ok()) {
+        platform::window_detector::choose_game(pid);
+    }
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().expect("tokio");
     rt.block_on(rodar(&dados, valor("--modo"), args.iter().any(|a| a == "--simular")));
 }
@@ -63,6 +66,16 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
     calc.set_all_targets_window_ms(900_000);
 
     let (tx, rx) = tokio::sync::mpsc::channel::<CapturedPayload>(4096);
+    let listar = || {
+        let (l, p, c) = platform::window_detector::open_games();
+        a2tools_dps_meter_lib::capture::dono::definir(l.iter().map(|g| g.pid).collect(), p);
+        (l.iter().map(|g| json!({"pid": g.pid, "area": g.rect, "frente": g.front})).collect::<Vec<_>>(), p, c)
+    };
+    // Antes do primeiro pacote: de qual jogo ele e.
+    let (mut jogos, mut pid, mut coberto) = listar();
+    if simular && std::env::args().any(|a| a == "--dois") {
+        simulacao::dois(tx.clone());
+    }
     let cap = PcapCapturer::new(tx, porta.clone());
     let mut desp = CaptureDispatcher::new(arm.clone(), hab, npc.clone(), porta.clone(), ping);
     desp.set_dot_skill_ids(dots.iter().copied().collect());
@@ -88,7 +101,7 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             }
             jogo = platform::window_detector::find_aion2_window_title().is_some();
             // Para o diagnostico do app: so janelas com AION ou PURPLE no nome.
-            escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms(), "meuNome": arm.local_character_name(), "grupo": arm.sala.lock().sobras.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>()}}));
+            escrever(&json!({"diag": {"janelas": platform::window_detector::describe_candidates(), "processo": platform::window_detector::game_running_for_meter_visibility(), "telaCheia": jogo && platform::window_detector::exclusive_full_screen(), "admin": platform::admin::is_admin(), "porta": porta.current_port(), "rede": porta.current_device(), "lido": porta.last_parsed_at_ms(), "meuNome": arm.local_character_name(), "aions": jogos, "aion": pid, "donos": a2tools_dps_meter_lib::capture::dono::resumo(), "grupo": arm.sala.lock().sobras.iter().map(|(t, h)| json!([t, h])).collect::<Vec<_>>()}}));
         }
         volta = volta.wrapping_add(1);
         let conta = std::time::Instant::now();
@@ -125,6 +138,10 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
             niveis = s;
             escrever(&json!({"rec": [{"t": "niveis", "l": k.levels.iter().map(|l| json!([l.skill, l.level])).collect::<Vec<_>>()}]}));
         }
+        if volta % 3 == 1 {
+            // Com mais de um AION aberto, o app mostra a lista e cada um tem o seu motor.
+            (jogos, pid, coberto) = listar();
+        }
         if volta % 3 == 1 || !jogo {
             janela = if jogo { platform::window_detector::game_client_rect() } else { None };
         }
@@ -140,7 +157,7 @@ async fn rodar(dados: &Path, modo: Option<String>, simular: bool) {
                 "candidatos": s.candidatos.iter().enumerate().map(|(i, c)| { let mut f = ficha(&c.nome, &c.ficha); f["em"] = json!(c.em); f["resta"] = json!((i == 0).then(|| s.resta(agora) / 1000)); f }).collect::<Vec<_>>()}))
         };
         escrever(&json!({
-            "sala": sala,
+            "sala": sala, "jogos": jogos, "pid": pid, "coberto": coberto,
             "janela": janela.filter(|j| !j.1).map(|j| j.0), "minimizado": janela.is_some_and(|j| j.1),
             "tamanhoPt": pt.len(), "npcap": npcap, "capturando": cap.is_running(), "jogo": jogo, "conectado": porta.current_port().is_some(),
             "agora": agora, "eu": {"nome": arm.local_character_name(), "power": meu},
@@ -199,16 +216,19 @@ mod simulacao {
     use super::*;
     use a2tools_dps_meter_lib::combat::{data_storage::PartyMember, death_recap::Profile};
     use a2tools_dps_meter_lib::entity::{damage_packet::ParsedDamagePacket, job_class::JobClass, special_damage::SpecialDamage};
-    /// `--sala`: uma sala real (do exemplo do projeto) e pedidos no mesmo formato, lidos como se viessem do jogo.
-    fn sala(arm: Arc<DataStorage>) {
-        use a2tools_dps_meter_lib::capture::stream_processor::StreamProcessor;
+    fn bytes_da_sala() -> Vec<u8> {
         const SALA: &str = "0297a5f908000b3835304b20e8bf9ee588b70563280900000385 4b01000000f6031f020005\
             0c01854b01000000f6030fe4b99de5b79ee4be9de784b6e59ca80600000032000000071700 00f603f6030438390d0000000000000101\
             000200000000000000000000000000000000000000000000040000000000000000000000 00\
             000300000000000000000000000000000000000000000000040000000000000000000000 00\
             000400000000000000000000000000000000000000000000040000000000000000000000 00\
             0e05626401000000f603024d370e000000320000005e160000f603f603046a030d0000000000000101020e0036";
-        let bytes: Vec<u8> = { let h: Vec<u8> = SALA.bytes().filter(|b| !b.is_ascii_whitespace()).collect(); h.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap()).collect() };
+        { let h: Vec<u8> = SALA.bytes().filter(|b| !b.is_ascii_whitespace()).collect(); h.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 16).unwrap()).collect() }
+    }
+    /// `--sala`: uma sala real (do exemplo do projeto) e pedidos no mesmo formato, lidos como se viessem do jogo.
+    fn sala(arm: Arc<DataStorage>) {
+        use a2tools_dps_meter_lib::capture::stream_processor::StreamProcessor;
+        let bytes = bytes_da_sala();
         arm.set_local_identity_from_game(101, Some("M7".into()));
         std::thread::spawn(move || {
             let mut p = StreamProcessor::new(arm.clone(), Arc::new(SkillLookup::new()), Arc::new(NpcLookup::new()));
@@ -236,7 +256,31 @@ mod simulacao {
             manda(vec![0x1D, 0x97, 0, 0], 0);
         });
     }
+    /// `--dois`: dois jogos ao mesmo tempo, pela mesma porta do servidor. As portas de cada um vem de
+    /// `--portas a,b`.
+    pub fn dois(tx: tokio::sync::mpsc::Sender<CapturedPayload>) {
+        let a: Vec<String> = std::env::args().collect();
+        let portas: Vec<u16> = a.iter().position(|x| x == "--portas").and_then(|i| a.get(i + 1)).map(|p| p.split(',').filter_map(|x| x.parse().ok()).collect()).unwrap_or_default();
+        std::thread::spawn(move || {
+            for n in 0u32.. {
+                for (i, &porta) in portas.iter().enumerate() {
+                    // A sala de cada um: outra chave e outro nome no lugar de "M7".
+                    let mut c = bytes_da_sala();
+                    c[2] = 0x10 + i as u8;
+                    if let Some(k) = c.windows(3).position(|w| w == b"\x02M7") { c[k + 1..k + 3].copy_from_slice(&[b'J', b'1' + i as u8]); }
+                    let (mut v, mut q) = (c.len() + 4, Vec::new());
+                    while v > 127 { q.push(v as u8 | 128); v >>= 7; }
+                    q.push(v as u8); q.extend(c);
+                    q.extend([0x0E, 0x00, 0x36, 0, 0, 0, 0, 0, 0, 0, 0]);
+                    let pac = CapturedPayload { src_port: 56500, dst_port: porta, data: q, device_name: Some("Adapter for loopback traffic capture".into()), captured_at_ms: 0, src_ip: None, dst_ip: None, tcp_seq: 0, tcp_ack: n };
+                    if tx.blocking_send(pac).is_err() { return; }
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        });
+    }
     pub fn comecar(arm: Arc<DataStorage>) {
+        if std::env::args().any(|a| a == "--dois") { return; }
         if std::env::args().any(|a| a == "--sala") { return sala(arm); }
         let g = [(101, "Kinho", JobClass::Assassin, 219_500, 3050, 5200, 11), (102, "Mellina", JobClass::Cleric, 225_100, 3110, 1900, 17),
                  (103, "Agamemnon", JobClass::Gladiator, 231_000, 3180, 4300, 12), (104, "Sintheus", JobClass::Ranger, 214_300, 2990, 4700, 14)];

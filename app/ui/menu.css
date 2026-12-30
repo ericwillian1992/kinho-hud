@@ -3,3 +3,5 @@ body{overflow:hidden;user-select:none;margin:0}#b{position:absolute;left:4px;top
 #l i{width:30px;height:16px;border-radius:9px;background:#3a4452;position:relative}#l i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff}#l .on i{background:var(--verde)}#l .on i::after{left:16px}#l button:not(.on):not(.ac){color:var(--fraco)}#l .ac{color:var(--ciano)}#l hr{border:0;border-top:1px solid #ffffff24;margin:4px 2px}
 .dir #b{left:auto;right:4px}.cima #b{top:auto;bottom:4px}.cima #l{top:4px}
 #l .lin{display:flex;align-items:center}#l .cad{flex:none;width:30px;padding:0;justify-content:center;color:#8b97a5}#l .cad[hidden]{display:flex;visibility:hidden}#l .cad svg{width:17px;height:17px}#l .cad.on2{color:var(--ouro)!important}
+#l small{font-weight:500;font-size:14px;color:var(--ciano)}#l .ai.on small{color:var(--verde)}
+#l .ai{gap:8px;white-space:nowrap}#l .ai small{flex:none}

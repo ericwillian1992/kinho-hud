@@ -114,6 +114,9 @@ pub mod platform {
     #[path = "../platform/win32/admin.rs"]
     pub mod admin;
     #[cfg(windows)]
+    #[path = "../platform/win32/tcp_owner.rs"]
+    pub mod tcp_owner;
+    #[cfg(windows)]
     #[path = "../platform/win32/clock.rs"]
     pub mod clock;
 }

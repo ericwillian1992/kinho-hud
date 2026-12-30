@@ -4,13 +4,13 @@ const EXE = path.join(__dirname, '..', 'motor', 'kinho-motor.exe');
 const KO = { '검성': 'Gladiador', '수호성': 'Templário', '궁성': 'Arqueiro', '살성': 'Assassino', '마도성': 'Feiticeiro', '치유성': 'Clérigo', '정령성': 'Espiritualista', '호법성': 'Chanter', '권성': 'Lutador' };
 const EN = { gladiator: 'Gladiador', templar: 'Templário', ranger: 'Arqueiro', assassin: 'Assassino', sorcerer: 'Feiticeiro', cleric: 'Clérigo', elementalist: 'Espiritualista', spiritmaster: 'Espiritualista', chanter: 'Chanter', fighter: 'Lutador', brawler: 'Lutador' };
 const classe = c => KO[c] || EN[String(c || '').toLowerCase()] || c || '';
-module.exports = function criarMotor({ modo, aoLer, aoGolpes, aoMouse = () => {}, aoRec = () => {}, aoSaque = () => {} }) {
+module.exports = function criarMotor({ modo, pid = null, aoLer, aoGolpes, aoMouse = () => {}, aoRec = () => {}, aoSaque = () => {} }) {
   let diag = null, p, parado = false, dados = null, visto = 0, erro = '', quedas = 0; const falhas = [];
   const cmd = process.env.KH_MOTOR ? JSON.parse(process.env.KH_MOTOR) : [EXE];
   function ligar() {
     if (parado) return;
     if (!process.env.KH_MOTOR && (process.platform !== 'win32' || !fs.existsSync(EXE))) { erro = 'O arquivo do motor não foi encontrado. Extraia o zip inteiro de novo; se o antivírus bloqueou, libere a pasta do Kinho HUD.'; return; }
-    p = spawn(cmd[0], [...cmd.slice(1), '--dados', process.env.KH_MOTOR ? 'dados' : path.join(path.dirname(EXE), 'dados'), '--modo', modo()], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], cwd: path.dirname(EXE) });
+    p = spawn(cmd[0], [...cmd.slice(1), '--dados', process.env.KH_MOTOR ? 'dados' : path.join(path.dirname(EXE), 'dados'), '--modo', modo(), ...(pid ? ['--pid', String(pid)] : [])], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], cwd: path.dirname(EXE) });
     const este = p; let fala = ''; p.stdin.on('error', () => {}); p.stderr?.on('data', b => { fala = (fala + b).slice(-600); });
     rl.createInterface({ input: p.stdout }).on('line', l => {
       if (este !== p) return;

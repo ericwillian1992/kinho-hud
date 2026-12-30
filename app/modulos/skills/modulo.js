@@ -27,11 +27,12 @@ module.exports = {
   acoes: [],
   catalogo: () => ({ classes: Object.fromEntries(Object.entries(D.classes).map(([c, v]) => [c, [...v.skills.filter(s => s.ver).map(s => ({ k: 's' + s.g, nome: s.nome, icone: s.icone, tipo: 'skill' })), ...v.buffs.map(b => ({ k: 'b' + b.ids[0], nome: b.nome, icone: b.icone, tipo: 'buff' }))]])), icones: require('../../dados/icones-skills.json') }),
   criar(ctx) {
-    const o0 = ctx.opcoes(), R = new Recargas(o0._mem, () => { ctx.opcoes()._mem = R.m; ctx.salvar(); });
-    let vista = null;
+    const o0 = ctx.opcoes(), fundo = () => ctx.ativo?.() === false, R = new Recargas(o0._mem && structuredClone(o0._mem), () => { if (fundo()) return; ctx.opcoes()._mem = R.m; ctx.salvar(); });
+    let vista = null; const vestir = () => { if (vista && String(ctx.opcoes().classe) !== vista) { ctx.opcoes().classe = vista; ctx.salvar(); ctx.refazer?.(); } };
     return {
       // Trocou de personagem: a lista passa para a classe dele.
-      aoMotor(x) { const e = x.luta.jogadores.find(j => j.eu), c = e && Object.keys(NOMES).find(k => NOMES[k] === e.classe); if (!c || c === vista) return; vista = c; if (String(ctx.opcoes().classe) !== c) { ctx.opcoes().classe = c; ctx.salvar(); ctx.refazer?.(); } },
+      aoMotor(x) { const e = x.luta.jogadores.find(j => j.eu), c = e && Object.keys(NOMES).find(k => NOMES[k] === e.classe); if (!c || c === vista) return; vista = c; if (!fundo()) vestir(); },
+      aoUsar() { ctx.opcoes()._mem = R.m; vestir(); }, // os paineis passaram para este personagem
       aoRec(l) { for (const x of l) R.ler(x); ctx.mudou(); },
       estado() {
         const o = ctx.opcoes(), t = Date.now();

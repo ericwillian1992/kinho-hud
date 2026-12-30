@@ -17,6 +17,7 @@ pub mod process;
 pub mod screen;
 pub mod secret;
 pub mod shell;
+pub mod tcp_owner;
 #[path = "../unsupported/threads.rs"]
 pub mod threads;
 pub mod updater;
